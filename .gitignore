@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.env*.local
+.vercel
+.DS_Store
+
+.lexora-admin/
+
+.env
+.env.*
+!.env.example
