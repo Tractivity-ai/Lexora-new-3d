@@ -70,7 +70,7 @@ for (const p of practices) singletons['practice_' + p.slug.replaceAll('-', '_')]
 export default config({
   storage: process.env.NEXT_PUBLIC_KEYSTATIC_MODE === 'local'
     ? { kind: 'local' }
-    : { kind: 'github', repo: 'Tractivity-ai/Lexora-new', branchPrefix: 'content/' },
+    : { kind: 'github', repo: 'Tractivity-ai/Lexora-new-3d', branchPrefix: 'content/' },
   singletons,
   collections: {
     landingPages: collection({
