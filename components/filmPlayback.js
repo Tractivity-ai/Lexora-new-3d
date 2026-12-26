@@ -60,7 +60,7 @@ export function filmPlayback(clip, present, fail, portrait = false) {
   const buffer = clip === 'end' ? 'close' : quality === 'desktop' ? 'guide720' : 'fallback';
   function loadGuide() {
     if (disposed) return;
-    fetch('/cinematic/v21/' + buffer + '.mp4',
+    fetch('/cinematic/v22/' + buffer + '.mp4',
       {signal: controller.signal, priority: 'low'})
       .then(r => { if (!r.ok) throw Error(r.status); return r.blob(); })
       .then(blob => { if (!disposed) guide.src = URL.createObjectURL(blob); })
@@ -114,7 +114,8 @@ export function filmPlayback(clip, present, fail, portrait = false) {
       if (++failedImages >= 3) fail();
       else watch();
     };
-    image.src = '/cinematic/v21/rescue/' + clip + (frame/3) + '.webp';
+    const updated = clip === 'walk' ? frame >= 810 && frame < 918 : frame >= 333 && frame <= 438;
+    image.src = '/cinematic/' + (updated ? 'v22' : 'v21') + '/rescue/' + clip + (frame/3) + '.webp';
   }
 
   function release(i) {
@@ -158,8 +159,8 @@ export function filmPlayback(clip, present, fail, portrait = false) {
     const abort = new AbortController();
     pending.set(i, abort);
     const url = clip === 'end'
-      ? '/cinematic/v19-polish/' + quality + '/end.mp4'
-      : '/cinematic/v21/' + (portrait ? 'portrait' : quality) + '/walk' + String(i).padStart(2,'0') + '.mp4';
+      ? '/cinematic/v22/' + quality + '/end.mp4'
+      : '/cinematic/' + (i === 15 || i === 16 ? 'v22' : 'v21') + '/' + (portrait ? 'portrait' : quality) + '/walk' + String(i).padStart(2,'0') + '.mp4';
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {

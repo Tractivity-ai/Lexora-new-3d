@@ -9,7 +9,7 @@ import { filmPlayback } from './filmPlayback';
 const SOURCE_LAST = 1387;
 const COURT_STILL = 240;
 const SHADE = .92;
-const sourceUrl = (set, index) => '/cinematic/v19-polish/' + set + '/' + String(index).padStart(4, '0') + '.webp';
+const sourceUrl = (set, index) => '/cinematic/' + (index === 868 ? 'v22' : 'v19-polish') + '/' + set + '/' + String(index).padStart(4, '0') + '.webp';
 
 // Portrait framing follows the traveller, including the turn into the Firm.
 const focus = [
