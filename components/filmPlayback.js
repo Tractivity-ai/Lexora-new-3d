@@ -22,7 +22,8 @@ export function filmPlayback(clip, present, fail) {
   function backup(redraw = false) {
     if (disposed || guide.seeking || guide.readyState < 2) return;
     const hd = players.get(active);
-    if (hd && hd.readyState >= 2 && !usingGuide) return;
+    // A local seek briefly lowers readyState. Stay in HD during that decode.
+    if (hd && (hd.seeking || hd.readyState >= 2)) return;
     const frame = Math.round(guide.currentTime * 36);
     if ((frame === wanted && (shown !== frame || redraw)) || (frame-shown)*(wanted-frame)>0) {
       usingGuide = true;
