@@ -12,13 +12,31 @@ const SHADE = .92;
 const sourceUrl = (set, index) => '/cinematic/v19-polish/' + set + '/' + String(index).padStart(4, '0') + '.webp';
 
 // Portrait framing follows the traveller, including the turn into the Firm.
-const focus = [[0,.48],[60,.51],[180,.51],[240,.54],[300,.47],[420,.52],[480,.49],[600,.57],
-  [720,.51],[780,.53],[840,.64],[920,.63],[960,.67],[1020,.72],[1080,.63],[1140,.31],
-  [1200,.42],[1260,.43],[1320,.38],[1387,.38]];
+const focus = [
+  .48,.49,.51,.51,.50,.50, .50,.50,.50,.50,.50,.50,
+  .49,.50,.51,.49,.50,.49, .54,.53,.49,.47,.49,.54,
+  .58,.57,.57,.56,.53,.52, .51,.50,.50,.51,.56,.65,
+  .68,.66,.64,.64,.65,.66, .69,.71,.70,.64,.53,.43,
+  .31,.30,.28,.32,.37,.41, .42,.39,.38,.38,.38,
+];
+
+// Smooth interpolation through measured 24-frame subject positions.
 function subjectX(frame) {
-  const i = Math.max(1, focus.findIndex(([n]) => n >= frame));
-  const [a,x] = focus[i-1], [b,y] = focus[i];
-  return x + (y-x) * smooth(a,b,frame);
+  const n = Math.floor(frame/24), t = frame/24 - n;
+  const a = focus[Math.max(0,n-1)], b = focus[n], c = focus[n+1], d = focus[n+2] ?? c;
+  return b + .5*t*((c-a) + t*((2*a-5*b+4*c-d) + t*(3*(b-c)+d-a)));
+}
+
+// Give faster turns more scroll distance without stopping at chapter boundaries.
+function walkFrame(progress) {
+  const f = SOURCE_LAST * progress;
+  const pace = (center, width) => {
+    const x = (f-center)/width;
+    return Math.abs(x) >= 1 ? 0 : width*x*(1-x*x)**3;
+  };
+  return Math.round(f - .12*pace(75,70) + .07*pace(192,36) - .09*pace(329,54)
+    - .08*pace(537,44) - .08*pace(810,64) + .07*pace(1050,52)
+    - .10*pace(1120,56));
 }
 
 // Intro timing, in ms, counted from "I agree".
@@ -289,7 +307,9 @@ export default function Walkthrough() {
       const w = surface.width, h = surface.height;
       const scale = Math.max(w / movie.videoWidth, h / movie.videoHeight);
       const dw = movie.videoWidth * scale, dh = movie.videoHeight * scale;
-      const x = Math.min(0, Math.max(w-dw, w/2 - dw * subjectX(frame)));
+      const tracking = 1 - smooth(.78, 1.55, w/h);
+      const center = .5 + (subjectX(frame)-.5)*tracking;
+      const x = Math.min(0, Math.max(w-dw, w/2 - dw*center));
       context.drawImage(movie, x, (h-dh)/2, dw, dh);
       write('--film-ready','1');
       release();
@@ -314,7 +334,7 @@ export default function Walkthrough() {
       const dt = Math.min(.05, (now - (lastTick || now - 16))/1000);
       lastTick = now;
       current = Math.abs(target-current) < .00015 ? target : current + (target-current)*(1-Math.exp(-dt*14));
-      const wanted = Math.round(current*LAST);
+      const wanted = walkFrame(current);
       player.request(wanted);
       const presented = displayed;
       flag("frame", String(presented + 1));
@@ -325,15 +345,14 @@ export default function Walkthrough() {
         ['firm', 1136], ['mis', 1326],
       ];
       const activeIndex = points.findLastIndex(([, start]) => presented >= start);
-      const paused = Math.abs(target - current) <= .00015;
       for (let i = 0; i < points.length; i++) {
         const [name, from] = points[i];
         const to = points[i + 1]?.[1] ?? LAST + 24;
         const enter = i === 0 ? 1 : smooth(from - 12, from + 12, presented);
         const leave = i === points.length - 1 ? 1 : 1 - smooth(to - 12, to + 12, presented);
         // Keep one readable block through a scene handoff. The new block arrives on its own anchor.
-        let opacity = i === activeIndex ? (paused ? 1 : Math.max(.78, enter * leave)) : 0;
-        let copyShift = paused ? 0 : (1 - enter) * 14 - (1 - leave) * 14;
+        let opacity = i === activeIndex ? Math.max(.58, enter * leave) : 0;
+        let copyShift = (1 - enter) * 14 - (1 - leave) * 14;
         // Allow the Firm copy to leave with the door, then reveal Mission as the rotunda comes into view.
         if (presented >= 1312 && presented <= 1341) {
           if (name === 'firm') {
