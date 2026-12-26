@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import styles from './FinalScene.module.css';
 import LandingNavigation, { cinematicHome } from './LandingNavigation';
-import { gradeMissionIncoming } from './missionTransition';
+import { filmPlayback } from './filmPlayback';
 
 /*
   The last scene: one unbroken camera shot. The lady dissolves while the seated statue builds, the partners' plates rise,
@@ -20,9 +20,9 @@ const CONTACT = {
 // Posts to the enquiry route, which emails the firm.
 const FORM_ENDPOINT = '/api/enquiry';
 
-const SEQ = { dir: '/cinematic/final3/', n: 601, w: 1920, h: 1080 };
+const SEQ = { n: 469, w: 1920, h: 1080 };
 // Scroll (svh) to frame. Slow where the words must be read (plates, open ledger), quicker on the pure camera moves.
-const PACE = [[0, 0], [35, 20], [44, 28], [52, 42], [68, 48], [122, 85], [230, 120], [300, 170], [340, 205], [440, 240], [560, 360], [660, 480], [760, 600], [800, 600]];
+const PACE = [[0,0],[35,15],[52,29],[68,40],[122,62],[230,106],[317,148],[440,210],[585,331],[660,393],[760,468],[800,468]];
 const END_U = 800;
 
 const PARTNERS = [['Adv. Shahid Raza', 'Senior Partner', 'shahid'], ['Adv. Shreyash Kumbhalkar', 'Founding Partner', 'shreyash'], ['Adv. Adesh Thakur', 'Founding Partner', 'adesh']];
@@ -123,61 +123,26 @@ export default function FinalScene() {
     const root = stage.current, sec = section.current, canvas = cv.current;
     if (!root || !sec || !canvas) return undefined;
 
-    // Decode a bounded window ahead and behind the current frame. Start with the handoff frame.
-    const frames = new Map(), compressed = new Map(), pending = new Set(), decoding = new Set(), failed = new Map();
-    let wanted = 0, shown = -1, active = 0, dead = false, direction = 1;
-    let vw = 0, vh = 0, top0 = 0, lastKey = '';
-    let wake = () => {};
-    const frameUrl = i => {
-      const number = i + 1;
-      return (number <= 80 ? '/cinematic/mission-handoff/final/' : number >= 441 && number <= 489 ? '/cinematic/final-polish/' : SEQ.dir) + String(number).padStart(4,'0') + '.webp?v=3';
-    };
+    let shown = -1, vw = 0, vh = 0, top0 = 0;
+    let player;
     const pump = () => {
-      if (dead) return;
-      const limit = vw < 768 ? 18 : 40;
-      const nearSection = target >= -650;
-      const desired = Math.round(frameAt(Math.max(0, target)));
-      const order = [wanted, desired, 0];
-      const ahead = Math.floor(limit * .58);
-      for (let s = 1; s <= ahead; s++) {
-        order.push(wanted + direction * s);
-        if (s <= limit - ahead - 3) order.push(wanted - direction * s);
-      }
-      if (target < -650) order.splice(1, order.length, 0, 1, 2);
-      const keep = new Set(order);
-      keep.add(shown);
-      for (const [i, bitmap] of frames) if (!keep.has(i)) { bitmap.close(); frames.delete(i); }
-
-      // Download the opening transition in advance as compressed data. Decode only the moving window.
-      const downloadOrder = [...order];
-      if (nearSection) {
-        for (let i = 0; i < 96; i++) downloadOrder.push(i);
-        for (let d = 1; d <= 70; d += 2) downloadOrder.push(desired + direction * d);
-      }
-      const eligible = (i) => i >= 0 && i < SEQ.n && !compressed.has(i) && !pending.has(i) && (failed.get(i) || 0) < 2;
-      while (active < (target >= 0 ? 6 : nearSection ? 3 : 2)) {
-        const i = downloadOrder.find(eligible);
-        if (i === undefined) break;
-        pending.add(i); active++;
-        fetch(frameUrl(i), {priority: Math.abs(i-wanted)<12 || Math.abs(i-desired)<8 ? 'high' : 'low', credentials:'same-origin'})
-          .then(r => { if (!r.ok) throw Error(r.status); return r.blob(); })
-          .then(blob => { if (!dead) compressed.set(i, blob); })
-          .catch(() => { failed.set(i,(failed.get(i)||0)+1); })
-          .finally(() => { pending.delete(i); active--; if (!dead) { wake(); pump(); } });
-      }
-      for (const i of compressed.keys()) {
-        if (i >= 96 && Math.abs(i-wanted) > 125 && Math.abs(i-desired) > 125) compressed.delete(i);
-      }
-      for (const i of order) {
-        if (decoding.size >= 4) break;
-        if (i < 0 || i >= SEQ.n || frames.has(i) || decoding.has(i) || !compressed.has(i)) continue;
-        decoding.add(i);
-        createImageBitmap(compressed.get(i)).then(bitmap => {
-          if (dead || (Math.abs(i-wanted)>48 && Math.abs(i-desired)>48 && i!==0)) { bitmap.close(); return; }
-          frames.set(i, bitmap);
-        }).catch(() => { compressed.delete(i); failed.set(i,(failed.get(i)||0)+1); })
-          .finally(() => { decoding.delete(i); if (!dead) { wake(); pump(); } });
-      }
+      if (target < -650 || player) return;
+      player = filmPlayback('end', (movie, frame) => {
+        shown = frame;
+        root.dataset.frame = String(frame + 1);
+        const portrait = vh > vw * 1.1;
+        const cover = Math.max(canvas.width / SEQ.w, canvas.height / SEQ.h);
+        const glide = smooth(24, 56, shown);
+        const sc = portrait ? lerp(cover, canvas.width / SEQ.w, glide) : cover;
+        const dw = SEQ.w * sc, dh = SEQ.h * sc;
+        const oy = portrait ? lerp((canvas.height-dh)/2, 104*canvas.width/vw, glide) : (canvas.height-dh)/2;
+        const ox = lerp(Math.min(0, Math.max(canvas.width-dw, canvas.width/2-dw*.38)), (canvas.width-dw)/2, glide);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#080706';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(movie,ox,oy,dw,dh);
+        wake();
+      }, () => setReduced(true));
     };
 
     const back = root.querySelector('[data-back]');
@@ -192,46 +157,12 @@ export default function FinalScene() {
       if (shown >= 0) old.getContext('2d').drawImage(canvas,0,0);
       canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
       if (shown >= 0) canvas.getContext('2d').drawImage(old,0,0,canvas.width,canvas.height);
-      lastKey = '';
+      player?.redraw();
       top0 = sec.getBoundingClientRect().top + window.scrollY;
     };
-    const draw = (index, u) => {
-      const k = Math.round(index);
-      if (k !== wanted) direction = k > wanted ? 1 : -1;
-      wanted = k;
-      pump();
-      let chosen = frames.has(k) ? k : shown;
-      if (chosen < 0 || !frames.has(chosen)) {
-        chosen = [...frames.keys()].sort((a,b)=>Math.abs(a-k)-Math.abs(b-k))[0] ?? -1;
-      } else if (!frames.has(k)) {
-        const lo = Math.min(shown,k), hi = Math.max(shown,k);
-        for (const i of frames.keys()) if (i>=lo && i<=hi && Math.abs(i-k)<Math.abs(chosen-k)) chosen=i;
-      }
-      const f = frames.get(chosen);
-      if (!f) return false;
-      shown = chosen;
-      root.dataset.frame = String(chosen + 1);
-      root.dataset.requestedFrame = String(k + 1);
-      const portrait = vh > vw * 1.1;
-      // Phones: start filling the screen like the Walkthrough, then draw back to the full width so all three plates and the door stay in view.
-      const cover = Math.max(canvas.width / SEQ.w, canvas.height / SEQ.h), fit = canvas.width / SEQ.w;
-      const glide = smooth(32, 68, chosen);
-      const sc = portrait ? lerp(cover, fit, glide) : cover;
-      const dpr = canvas.width / vw;
-      const key = chosen + ':' + canvas.width + ':' + sc.toFixed(3) + ':' + glide.toFixed(3);
-      if (key === lastKey) return true;
-      lastKey = key;
-      const ctx = canvas.getContext('2d');
-      const dw = SEQ.w * sc, dh = SEQ.h * sc;
-      ctx.fillStyle = '#080706';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.imageSmoothingQuality = 'high';
-      // On phones the picture also lifts to just under the header, leaving the lower half of the screen for the words.
-      const oy = portrait ? lerp((canvas.height - dh) / 2, 104 * dpr, glide) : (canvas.height - dh) / 2;
-      const ox = portrait ? lerp(canvas.width / 2 - dw * .42, (canvas.width - dw) / 2, glide) : (canvas.width - dw) / 2;
-      ctx.drawImage(f, ox, oy, dw, dh);
-      gradeMissionIncoming(ctx, chosen, [ox, oy, dw, dh]);
-      return true;
+    const draw = index => {
+      root.dataset.requestedFrame = String(Math.round(index)+1);
+      player?.request(index);
     };
 
     let target = 0, current = 0, lastNow = 0, raf = 0;
@@ -239,14 +170,14 @@ export default function FinalScene() {
       target = ((window.scrollY - top0) / vh) * 100;
       root.style.visibility = target < 0 ? 'hidden' : 'visible';
       if (target < 0) {
-        current = 0; wanted = 0; pump();
+        current = 0; pump();
         if (target >= -650) wake();
         return;
       }
       pump();
       if (!raf) raf = requestAnimationFrame(tick);
     };
-    wake = () => { if (!raf && target >= -650) raf = requestAnimationFrame(tick); };
+    const wake = () => { if (!raf && target >= -650) raf = requestAnimationFrame(tick); };
     function tick(now) {
       raf = 0;
       const dt = Math.min(.05, (now - (lastNow || now - 16)) / 1000); lastNow = now;
@@ -277,8 +208,8 @@ export default function FinalScene() {
         let v = active === index ? (paused ? 1 : Math.max(.78,raw)) : 0;
         // The text follows the presented transformation, not a separate scroll threshold.
         if (shown >= 0 && shown < 100) {
-          if (index === 0) v = 1 - smooth(29, 43, shown);
-          else if (index === 1) v = vw < 768 ? smooth(62, 79, shown) : smooth(45, 64, shown);
+          if (index === 0) v = 1 - smooth(22, 34, shown);
+          else if (index === 1) v = vw < 768 ? smooth(44, 57, shown) : smooth(34, 46, shown);
         }
         el.style.setProperty('--v', v.toFixed(3));
         el.style.visibility = v < .002 || target < 0 ? 'hidden' : 'visible';
@@ -302,10 +233,7 @@ export default function FinalScene() {
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
     return () => {
-      dead = true;
-      for (const frame of frames.values()) frame.close();
-      frames.clear();
-      compressed.clear();
+      player?.dispose();
       cancelAnimationFrame(raf);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);

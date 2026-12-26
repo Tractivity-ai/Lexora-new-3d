@@ -11,7 +11,7 @@
 .screen[data-phase=travel] .film,.screen[data-phase=film] .film{transform:none}
 /* A fine, still dither, just enough to break up banding in the dark gradients. It no longer moves with the film:
    moving grain read as flicker and made the frames look noisy. Normal blending keeps compositing cheap. */
-.grain{position:absolute;inset:0;z-index:1;pointer-events:none;background:url('/cinematic/ui/grain.png') 0 0/64px 64px;opacity:.16}
+.grain{position:absolute;inset:0;z-index:1;pointer-events:none;background:url('/cinematic/ui/grain.png') 0 0/64px 64px;opacity:.06}
 .glow{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:calc(var(--glow) * .42);background:radial-gradient(ellipse 46% 62% at 50% 52%,#ffe2b8a8,#f0a95a3a 42%,transparent 72%)}
 .screen::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 52%,#05030299 100%),linear-gradient(0deg,#090705f0 0%,#090705b0 24%,transparent 58%),linear-gradient(#09070599,transparent 19%)}
 
@@ -211,7 +211,7 @@
 
 /* Immediate poster under the canvas avoids a black flash on session return and first decode. */
 .screen{background:#080706 linear-gradient(#0003,#0003)}
-.screen::before{content:"";position:absolute;inset:0;background:linear-gradient(#0003,#0003),url('/cinematic/film20/desktop/0001.webp') center center / cover no-repeat;z-index:0;pointer-events:none}
+.screen::before{content:"";position:absolute;inset:0;background:linear-gradient(#0003,#0003),url('/cinematic/v19-polish/desktop/0000.webp') center center / cover no-repeat;z-index:0;pointer-events:none}
 .screen .film{opacity:var(--film-ready,0)}
-@media(max-width:767px) and (max-aspect-ratio:4/5){.screen::before{background-image:linear-gradient(#0003,#0003),url('/cinematic/motion-portrait/0001.webp?v=2')}}
-@media(max-width:767px) and (min-aspect-ratio:4/5){.screen::before{background-image:linear-gradient(#0003,#0003),url('/cinematic/film20/mobile/0001.webp')}}
+@media(max-width:767px) and (max-aspect-ratio:4/5){.screen::before{background-image:linear-gradient(#0003,#0003),url('/cinematic/v19-polish/mobile/0000.webp')}}
+@media(max-width:767px) and (min-aspect-ratio:4/5){.screen::before{background-image:linear-gradient(#0003,#0003),url('/cinematic/v19-polish/mobile/0000.webp')}}
