@@ -1,7 +1,7 @@
 // Segments start on closed GOPs. The final shot uses its original keyframe positions.
 const starts = {
   walk: Array.from({length: 26}, (_, i) => i * 54),
-  end: [0, 56, 112, 168, 224, 280, 337, 395, 451],
+  end: [0],
 };
 
 export function filmPlayback(clip, present, fail) {
@@ -51,7 +51,9 @@ export function filmPlayback(clip, present, fail) {
     if (!valid(i) || pending.has(i) || blobs.has(i)) return;
     const abort = new AbortController();
     pending.set(i, abort);
-    const url = '/cinematic/v21/' + quality + '/' + clip + String(i).padStart(2,'0') + '.mp4';
+    const url = clip === 'end'
+      ? '/cinematic/v19-polish/' + quality + '/end.mp4'
+      : '/cinematic/v21/' + quality + '/walk' + String(i).padStart(2,'0') + '.mp4';
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
@@ -75,7 +77,7 @@ export function filmPlayback(clip, present, fail) {
   function prepare() {
     for (const i of players.keys()) if (Math.abs(active-i)>1) release(i);
     // Retain compressed segments for reverse scrolling, with only three active decoders.
-    for (const step of [0,1,-1,2,3,4]) {
+    for (const step of [0,1,-1,2,3,4,5,6]) {
       const i = active + step * direction;
       if (!valid(i)) continue;
       load(i);
