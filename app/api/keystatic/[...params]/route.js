@@ -1,5 +1,5 @@
 import { makeRouteHandler } from '@keystatic/next/route-handler';
-import config from '../../../../keystatic.config';
+import { editorConfig as config } from '../../../../keystatic.config';
 import { localEditor } from '../../../../lib/admin-local-editor';
 import { SESSION_COOKIE, sessionIdentity, localPreview } from '../../../../lib/admin-auth';
 let handlers;

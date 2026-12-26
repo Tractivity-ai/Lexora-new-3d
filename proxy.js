@@ -11,7 +11,7 @@ export async function proxy(request) {
   }
   if (path === '/admin/login' || path === '/admin/demo') return NextResponse.next();
   const user = sessionIdentity(request.cookies.get(SESSION_COOKIE)?.value);
-  if (user?.role === 'demo' && path.startsWith('/keystatic')) return NextResponse.redirect(new URL('/admin', request.url));
+  if (user && path.startsWith('/keystatic')) return NextResponse.redirect(new URL('/admin', request.url));
   if (user) return NextResponse.next();
   if (path.startsWith('/api/')) return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   return NextResponse.redirect(new URL('/admin/login', request.url));

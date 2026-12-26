@@ -67,7 +67,7 @@ const singletons = {
 };
 for (const p of practices) singletons['practice_' + p.slug.replaceAll('-', '_')] = practice(p.slug, p.title);
 
-export default config({
+const siteConfig = config({
   storage: process.env.NEXT_PUBLIC_KEYSTATIC_MODE === 'local'
     ? { kind: 'local' }
     : { kind: 'github', repo: 'Tractivity-ai/Lexora-new-3d', branchPrefix: 'content/' },
@@ -123,4 +123,21 @@ export default config({
       },
     }),
   },
+});
+
+export default siteConfig;
+
+// The public reader keeps its collection schema. The editor can only edit existing pages.
+const { posts, authors, landingPages } = siteConfig.collections;
+export const editorConfig = config({
+  storage: siteConfig.storage,
+  singletons: {
+    ...singletons,
+    existingLanding: singleton({
+      label: 'Existing landing page', path: 'content/landings/cms-template-check', format: { data: 'json' },
+      schema: { ...landingPages.schema, title: text('Page heading') },
+    }),
+  },
+  collections: { posts, authors },
+  ui: { navigation: { Pages: [...Object.keys(singletons), 'existingLanding'], Blogs: ['posts'] } },
 });

@@ -6,7 +6,7 @@ import { allowedEmail, makeSession, makeDemoSession, equal, localPreview, SESSIO
 const challenges = new Map();
 const response = (message, status = 200) => NextResponse.json({ message }, { status });
 function authClient() {
-  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_ANON_KEY;
+  const url = process.env.SUPABASE_URL?.trim(), key = process.env.SUPABASE_ANON_KEY?.trim();
   return url && key ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 }
 export async function POST(request) {
@@ -37,9 +37,9 @@ export async function POST(request) {
       const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
       if (error) return response('Unable to send a code. Please try again shortly.', 429);
     }
-    return response(isLocal ? 'Preview code requested. Enter the local test code.' : 'Check your email for the six-digit code.');
+    return response(isLocal ? 'Preview code requested. Enter the local test code.' : 'Check your email for the verification code.');
   }
-  if (!/^\d{6}$/.test(code)) return response('Enter a six-digit code.', 400);
+  if (!/^\d{6,10}$/.test(code)) return response('Enter a verification code.', 400);
   if (isLocal) {
     const challenge = challenges.get(email);
     if (!challenge || challenge.expires < Date.now() || challenge.attempts >= 5) return response('Invalid or expired code. Request a new code.', 401);

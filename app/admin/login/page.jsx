@@ -26,15 +26,15 @@ export default function AdminLogin() {
     <section className={styles.card}>
       <img src="/media/logo.png" width="190" alt="Lexora" />
       <p className={styles.kicker}>Content administration</p>
-      <h1>Welcome back.</h1>
-      <p>Sign in with your authorised email address and a one-time verification code.</p>
-      {process.env.NEXT_PUBLIC_KEYSTATIC_MODE === 'local' && <p className={styles.notice}>Local preview: use admin-preview@lexora.local and the test code supplied with the preview. No email is sent in this mode.</p>}
+      <h1>{sent ? 'Check your email' : 'Sign in'}</h1>
+      <p>{sent ? 'Enter the verification code sent to your email.' : 'Use your authorised email to receive a one-time code.'}</p>
+      {process.env.NEXT_PUBLIC_KEYSTATIC_MODE === 'local' && <p className={styles.notice}>Local preview. Use your authorised address and follow the verification instructions below.</p>}
       <form onSubmit={event => { event.preventDefault(); submit(sent ? 'verify' : 'send'); }}>
         <label htmlFor="email">Email address</label>
-        <input id="email" type="email" autoComplete="email" required value={email} disabled={sent} onChange={event => setEmail(event.target.value)} placeholder="name@example.com" />
-        {sent && <><label htmlFor="otp">Verification code</label><input id="otp" type="text" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} value={code} onChange={event => setCode(event.target.value)} placeholder="000000" /></>}
+        <input id="email" type="email" autoComplete="email" required value={email} disabled={sent || busy} onChange={event => setEmail(event.target.value)} placeholder="name@example.com" />
+        {sent && <><label htmlFor="otp">Verification code</label><input id="otp" autoFocus type="text" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6,10}" maxLength={10} value={code} onChange={event => setCode(event.target.value)} placeholder="000000" /></>}
         <button disabled={busy} type="submit">{busy ? 'Please wait…' : sent ? 'Verify and sign in' : 'Send verification code'}</button>
-        {sent && <div className={styles.actions}><button type="button" disabled={busy} onClick={() => submit('send')}>Resend code</button><button type="button" onClick={() => {setSent(false);setCode('');setNotice('');}}>Change email</button></div>}
+        {sent && <div className={styles.actions}><button type="button" disabled={busy} onClick={() => submit('send')}>Resend code</button><button type="button" disabled={busy} onClick={() => {setSent(false);setCode('');setNotice('');}}>Change email</button></div>}
       </form>
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       <a href="/cinematic">Return to Lexora</a>

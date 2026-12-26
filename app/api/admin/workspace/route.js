@@ -1,78 +1,96 @@
+import { hosted, saveDocument } from '../../../../lib/cms-store';
+import { isDeepStrictEqual } from 'node:util';
 import { SESSION_COOKIE, sessionIdentity, sameOrigin, localPreview } from '../../../../lib/admin-auth';
-import { readState, changeState, applyChanges, readContent, event } from '../../../../lib/admin-state';
-import { seoAudit, getRedirects, internalPath } from '../../../../lib/admin-seo';
-import { googleReport, googleSettings, inspectIndex } from '../../../../lib/admin-google';
-import { verifyExternalLinks } from '../../../../lib/admin-link-check';
-import { SITE_URL } from '../../../../components/siteInfo';
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { inventory } from '../../../../lib/admin-seo';
+import { changeState, applyChanges, readContent } from '../../../../lib/admin-state';
+import { practices } from '../../../../components/practiceContent';
+import { randomUUID } from 'node:crypto';
 
-function identity(request) { return sessionIdentity(request.cookies.get(SESSION_COOKIE)?.value); }
-const error = (message,status=400) => Response.json({message},{status});
-export async function GET(request) {
-  const user=identity(request); if(!user)return error('Authentication required',401);
-  const state=user.role==='demo'?{pending:{},history:[],events:[],members:{}}:readState(),records=await seoAudit();
-  const allowed= user.role==='writer'?records.filter(r=>r.kind==='blogs'):records;
-  const pending=Object.values(state.pending).filter(p=>user.role==='admin'||p.email===user.email).map(p=>({...p,changes:p.changes.map(c=>{
-    const match=c.path.match(/^content\/(pages|practices|blogs|landings)\/([^/]+)\.json$/);
-    const route=match?(match[1]==='pages'?'':match[1]==='practices'?'/practice-areas':match[1]==='landings'?'/pages':'/blogs')+'/'+match[2]:null;
-    return {path:c.path,route};
-  })}));
-  const history=state.history.filter(item=>user.role==='admin'||item.email===user.email).map(item=>({...item,changes:item.changes.map(c=>({path:c.path}))}));
-  return Response.json({user,records:allowed,pending,history,events:state.events.filter(e=>user.role==='admin'||e.email===user.email),members:user.role==='admin'?state.members:{},redirects:await getRedirects(),google:user.role==='demo'?{searchConsole:false,analytics:false}:googleSettings(),localPreview});
+const fail = (message,status=400) => Response.json({message},{status});
+const identity = request => sessionIdentity(request.cookies.get(SESSION_COOKIE)?.value);
+function summary({kind,route,data},editable) {
+  const page = {kind,route,heading:data.title || route};
+  if (editable) page.fields=data;
+  if (kind !== 'blogs') return page;
+  return {...page,status:data.status || 'draft',publishAt:data.publishAt || null,
+    words:String(data.body || '').trim().split(/\s+/).filter(Boolean).length,
+    keyword:data.focusKeyword || '',noindex:!!data.noindex,
+    titleLength:data.seoTitle?.trim().length || 0,descriptionLength:data.seoDescription?.trim().length || 0};
 }
+
+export async function GET(request) {
+  const user=identity(request);
+  if (!user) return fail('Authentication required',401);
+  const records=(await inventory()).filter(r=>r.kind==='blogs'||user.role!=='writer')
+    .map(r=>summary(r,user.role==='admin'));
+  return Response.json({user,records},{headers:{'Cache-Control':'private, no-store'}});
+}
+
+const blogDefaults={title:'',category:'',intro:'',image:'',body:'',author:'',reviewer:'',practice:'litigation',tags:[],publishAt:null,status:'draft'};
+const seo={seoTitle:'',seoDescription:'',focusKeyword:'',imageAlt:'',noindex:false,schemaEnabled:true};
+function fits(value,example) {
+  if (value===example) return true;
+  if (Array.isArray(example)) return Array.isArray(value)&&value.every((item,i)=>fits(item,example[i]??example[0]??''));
+  if (example && typeof example==='object') return value && typeof value==='object' && !Array.isArray(value)
+    && Object.keys(value).length===Object.keys(example).length && Object.keys(example).every(k=>fits(value[k],example[k]));
+  return typeof value==='string' && (example===null || typeof example==='string') || typeof value==='boolean' && typeof example==='boolean';
+}
+
 export async function POST(request) {
-  const user=identity(request); if(!user)return error('Authentication required',401);
-  if(!sameOrigin(request))return error('Invalid origin',403);
-  if(user.role==='demo')return error('Demo access is read-only.',403);
-  let body; try{body=await request.json();}catch{return error('Invalid request');}
-  try {
-    if(body.action==='links') {
-      const record=(await seoAudit()).find(r=>r.route===body.route);
-      if(!record || (user.role==='writer' && record.kind!=='blogs'))return error('Unknown page',404);
-      return Response.json({links:await verifyExternalLinks(record.external)});
-    }
-    if(body.action==='analytics')return Response.json(await googleReport());
-    if(body.action==='inspect') {
-      const record=(await seoAudit()).find(r=>r.route===body.route); if(!record)return error('Unknown page');
-      return Response.json(await inspectIndex(new URL(record.route,SITE_URL).href));
-    }
-    if(!localPreview)return error('Local approval storage is not configured for this deployment.',503);
-    if(user.role!=='admin')return error('Administrator access required.',403);
-    return await changeState(async state => {
-      if(body.action==='member') {
-        const email=String(body.email||'').trim().toLowerCase();
-        if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!['admin','seo','writer','remove'].includes(body.role))return error('Enter a valid email and role.');
-        if(body.role==='remove')delete state.members[email];else state.members[email]=body.role;
-        event(state,user.email,'Team access updated',email+' Ã‚Â· '+body.role);
-      } else if(body.action==='approve'||body.action==='reject') {
-        const proposal=state.pending[body.email];if(!proposal)return error('Proposal is no longer available.',404);
-        if(body.action==='approve') {
-          for(const change of proposal.changes) if(await readContent(change.path)!==change.before)return error('Published content changed since submission. Ask the editor to resubmit against the latest version.',409);
-          await applyChanges(state,user.email,proposal.changes,'Approved '+proposal.email);
-        } else event(state,user.email,'Rejected proposal',proposal.email);
-        delete state.pending[body.email];
-      } else if(body.action==='restore') {
-        const revision=state.history.find(r=>r.id===body.id);if(!revision)return error('Revision not found.',404);
-        for(const change of revision.changes)if(await readContent(change.path)!==change.after)return error('A newer revision exists. Restore the newest revision first.',409);
-        await applyChanges(state,user.email,revision.changes.map(c=>({path:c.path,contents:c.before})),'Revision restored');
-      } else if(body.action==='redirect') {
-        const redirects=await getRedirects();
-        const source=String(body.source||'').replace(/\/$/,'');
-        if(!internalPath(source))return error('Enter a valid internal URL outside the cinematic homepage.');
-        const next=redirects.filter(r=>r.source!==source);
-        if(!body.remove) {
-          const destination=String(body.destination||'').replace(/\/$/,'');
-          if(!internalPath(destination)||source===destination||next.some(r=>r.source===destination||r.destination===source))return error('Use a different valid internal destination with no redirect chains.');
-          const records=await seoAudit();if(!records.some(r=>r.route===destination))return error('Choose an existing internal page destination.');
-          if(records.some(r=>r.route===source))return error('The source is an active page. Change its slug or unpublish before creating a redirect.');
-          next.push({source,destination});
-        }
-        const target=path.join(process.cwd(),'content','seo','redirects.json');
-        await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,JSON.stringify(next,null,2)+'\n');
-        event(state,user.email,'Redirect updated',source);
-      } else return error('Unknown action');
-      return Response.json({message:'Saved.'});
-    });
-  } catch(e){return error(e.message||'Unable to complete request.',500);}
+  const user=identity(request);
+  if (user?.role!=='admin'||!sameOrigin(request)||(!localPreview&&!hosted)) return fail('Editing is unavailable in this environment.',403);
+  const form=await request.formData().catch(()=>null);
+  if (form?.get('action')!=='save') return fail('Unavailable on this plan.',403);
+  let data;
+  try { data=JSON.parse(form.get('fields')); } catch {return fail('Invalid fields.');}
+  const route=form.get('route');
+  const existing=(await inventory()).find(r=>r.route===route);
+  const creating=form.get('new')==='true';
+  if (creating && existing) return fail('That URL is already taken.',409);
+  if (!existing && (!creating || !/^\/blogs\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(route))) return fail('Invalid page.',403);
+  const kind=existing?.kind??'blogs';
+  const blog=kind==='blogs';
+  const file=existing?.file??'content'+route+'.json';
+  const template={...seo,...(blog?blogDefaults:{}),...existing?.data};
+  if (!data || typeof data!=='object'||Array.isArray(data)) return fail('Invalid content.');
+  if (blog) {
+    if (!['draft','review','published'].includes(data.status) || !practices.some(p=>p.slug===data.practice)) return fail('Check status and practice area.');
+    if(data.publishAt!==null && (typeof data.publishAt!=='string'||!Number.isFinite(Date.parse(data.publishAt)))) return fail('Check the publication date.');
+    template.publishAt=data.publishAt;
+  }
+  for(const key of Object.keys(data)) {
+    if (!Object.hasOwn(template,key)||!fits(data[key],template[key])) return fail('Invalid field: '+key);
+    if (!blog && ['status','publishAt','position','relatedPractices'].includes(key) && JSON.stringify(data[key])!==JSON.stringify(template[key])) return fail('Page settings are protected.',403);
+  }
+  data={...template,...data};
+  if (!data.title?.trim() || (blog && data.status==='published'&&!data.body.trim())) return fail('Enter a title and article content before publishing.');
+  const changes=[];
+  for (const [id,asset] of form.entries()) {
+    if (typeof asset==='string') continue;
+    if (!/^upload-[a-f0-9-]+$/.test(id)||asset.size>5000000) return fail('Choose an image under 5 MB.');
+    const bytes=Buffer.from(await asset.arrayBuffer());
+    const ext=bytes[0]===255&&bytes[1]===216?'jpg':bytes.subarray(1,4).toString()==='PNG'?'png':bytes.subarray(8,12).toString()==='WEBP'?'webp':null;
+    if (!ext) return fail('Use JPG, PNG or WebP.');
+    const url='/content-images/editorial/'+randomUUID()+'.'+ext;
+    const marker='/content-images/pending/'+id;
+    const json=JSON.stringify(data);
+    if(!json.includes(marker)) continue;
+    data=JSON.parse(json.replaceAll(marker,url));
+    changes.push({path:'public'+url,contents:bytes.toString('base64url')});
+  }
+  if(hosted){
+    if(!creating && !isDeepStrictEqual(existing.data,JSON.parse(form.get('original')||'null')))return fail('Content changed. Reload before saving.',409);
+    try{
+      if(!await saveDocument(route,data,existing?.revision,changes))return fail('Content changed. Reload before saving.',409);
+      return Response.json(summary({kind,route,data},true));
+    }catch{return fail('Could not save the content. Please retry.',503);}
+  }
+  changes.push({path:file,contents:Buffer.from(JSON.stringify(data,null,2)+'\n').toString('base64url')});
+  const saved=await changeState(async state=>{
+    const current=await readContent(file);
+    if (creating ? current!==null : !current || JSON.stringify(JSON.parse(Buffer.from(current,'base64url').toString()))!==form.get('original')) return false;
+    await applyChanges(state,user.email,changes);
+    return true;
+  });
+  return saved ? Response.json(summary({kind,route,data},true)) : fail('Content changed. Reload before saving.',409);
 }

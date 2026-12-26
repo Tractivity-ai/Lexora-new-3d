@@ -1,3 +1,4 @@
+import { documents } from '../lib/cms-store';
 import { cache } from 'react';
 import { createReader } from '@keystatic/core/reader';
 import config from '../keystatic.config';
@@ -9,13 +10,13 @@ const anchors = { '/practice-areas': 'practice-directory', '/firm': 'firm-approa
 const tuples = items => items.map(({ heading, copy }) => [heading, copy]);
 
 export const getPage = cache(async (route) => {
-  const entry = await reader.singletons[pageKeys[route]].read();
+  const entry = (await documents()).get(route)?.body ?? await reader.singletons[pageKeys[route]].read();
   if (!entry) throw new Error('Missing page content: ' + route);
   return { ...entry, image: entry.heroUpload || entry.image, anchor: anchors[route] };
 });
 
 export const getPractices = cache(async () => Promise.all(practiceIndex.map(async (item) => {
-  const entry = await reader.singletons['practice_' + item.slug.replaceAll('-', '_')].read();
+  const entry = (await documents()).get('/practice-areas/'+item.slug)?.body ?? await reader.singletons['practice_' + item.slug.replaceAll('-', '_')].read();
   if (!entry) throw new Error('Missing practice content: ' + item.slug);
   return { ...item, ...entry, image: entry.heroUpload || entry.image, services: tuples(entry.services),
     process: tuples(entry.process), faq: tuples(entry.faq), reference: [entry.reference.heading, entry.reference.copy] };
@@ -27,8 +28,13 @@ export const getPrinciples = cache(async () => {
 });
 export const getAllPosts = cache(async () => {
   const [entries, authors] = await Promise.all([reader.collections.posts.all(), reader.collections.authors.all()]);
+  const remote=await documents();
+  const posts=new Map(entries.map(item=>[item.slug,item]));
+  for(const [route,row] of remote){
+    if(route.startsWith('/blogs/'))posts.set(route.slice(7),{slug:route.slice(7),entry:row.body});
+  }
   const authorMap = new Map(authors.map(({slug,entry})=>[slug,entry]));
-  return entries.map(({ slug, entry }) => ({
+  return [...posts.values()].map(({ slug, entry }) => ({
     ...entry, slug, author:entry.author||authorMap.get(entry.authorProfile)?.name||'', reviewer:entry.reviewer||authorMap.get(entry.reviewerProfile)?.name||'', authorDetails:authorMap.get(entry.authorProfile)||null, reviewerDetails:authorMap.get(entry.reviewerProfile)||null, image: entry.cover || entry.image || '/cinematic/plates/insights.jpg',
   }));
 });
@@ -40,6 +46,8 @@ export const getPosts = cache(async () => (await getAllPosts()).filter(isPublish
 
 export const getAllLandingPages = cache(async () => {
   const entries = await reader.collections.landingPages.all();
+  const remote=await documents();
+  for(const item of entries)item.entry=remote.get('/pages/'+item.slug)?.body??item.entry;
   return entries.map(({ slug, entry }) => ({
     ...entry, slug, image: entry.heroUpload || entry.image || '/cinematic/plates/firm.jpg',
     label: entry.label || 'Lexora', action: entry.action || 'Explore this page', anchor: 'landing-overview',
