@@ -1,15 +1,34 @@
+import { mobileFrames } from './mobileFrames';
+
 // Segments start on closed GOPs. The final shot uses its original keyframe positions.
 const starts = {
   walk: Array.from({length: 26}, (_, i) => i * 54),
   end: [0],
 };
 
-export function filmPlayback(clip, present, fail) {
+export function filmPlayback(clip, present, fail, portrait = false) {
   const offsets = starts[clip];
   const quality = innerWidth < 768 || navigator.connection?.saveData ? 'mobile' : 'desktop';
   const blobs = new Map(), pending = new Map(), players = new Map();
   let wanted = 0, active = 0, direction = 1, disposed = false, shown = -1;
   const valid = i => i >= 0 && i < offsets.length;
+
+  let cache = clip === 'walk' && quality === 'mobile' && typeof VideoDecoder === 'function'
+    ? mobileFrames(() => drawCached(), () => {
+        cache = null;
+        for (const [i, buffer] of blobs) blobs.set(i, new Blob([buffer], {type: 'video/mp4'}));
+        prepare();
+      }) : null;
+
+  function drawCached(redraw = false) {
+    const frame = cache?.get(wanted, direction);
+    if (!frame || disposed) return false;
+    if (redraw || shown !== wanted || usingGuide) {
+      usingGuide = false;
+      painted(frame, wanted);
+    }
+    return true;
+  }
 
   // Keep a continuous seekable copy in memory so a slow segment never blanks the canvas.
   const guide = document.createElement('video');
@@ -21,6 +40,7 @@ export function filmPlayback(clip, present, fail) {
   guide.preload = 'auto';
   function backup(redraw = false) {
     if (disposed || guide.seeking || guide.readyState < 2) return;
+    if (cache && blobs.has(active) && !rescue) return;
     const hd = players.get(active);
     // A local seek briefly lowers readyState. Stay in HD during that decode.
     if (!rescue && hd && (hd.seeking || hd.readyState >= 2)) return;
@@ -122,7 +142,7 @@ export function filmPlayback(clip, present, fail) {
   }
 
   function prime(i) {
-    if (!valid(i) || failed.has(i) || !blobs.has(i) || players.has(i) || Math.abs(active-i)>1) return;
+    if (cache || !valid(i) || failed.has(i) || !blobs.has(i) || players.has(i) || Math.abs(active-i)>1) return;
     const movie = document.createElement('video');
     players.set(i, movie);
     movie.muted = true;
@@ -139,16 +159,18 @@ export function filmPlayback(clip, present, fail) {
     pending.set(i, abort);
     const url = clip === 'end'
       ? '/cinematic/v19-polish/' + quality + '/end.mp4'
-      : '/cinematic/v21/' + quality + '/walk' + String(i).padStart(2,'0') + '.mp4';
+      : '/cinematic/v21/' + (portrait ? 'portrait' : quality) + '/walk' + String(i).padStart(2,'0') + '.mp4';
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const response = await fetch(url, {signal: abort.signal, priority: i === active ? 'high' : 'low'});
           if (!response.ok) throw Error(response.status);
-          const blob = await response.blob();
+          const bytes = cache ? await response.arrayBuffer() : await response.blob();
+          const blob = cache || bytes instanceof Blob ? bytes : new Blob([bytes], {type: 'video/mp4'});
           if (disposed) return;
           blobs.set(i, blob);
-          prime(i);
+          if (cache) cache.add(i, blob);
+          else prime(i);
           return;
         } catch {
           if (disposed) return;
@@ -186,11 +208,13 @@ export function filmPlayback(clip, present, fail) {
         direction = sign;
         prepare();
       }
+      if (drawCached()) return;
       seek(active);
       backup();
       if (rescue) still(); else watch();
     },
     redraw() {
+      if (drawCached(true)) return;
       if (lastStill) present(lastStill, shown);
       seek(active, true);
       backup(true);
@@ -200,6 +224,7 @@ export function filmPlayback(clip, present, fail) {
       clearTimeout(timer);
       clearTimeout(guideTimer);
       if (image) image.onload = image.onerror = null;
+      cache?.close();
       controller.abort();
       guide.onloadeddata = guide.onseeked = guide.oncanplay = guide.onerror = null;
       if (guide.src) URL.revokeObjectURL(guide.src);

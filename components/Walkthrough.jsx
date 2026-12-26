@@ -226,6 +226,7 @@ function Still({ index }) {
 }
 
 export default function Walkthrough() {
+  const [portrait, setPortrait] = useState(false);
   const [checked, setChecked] = useState(false);
   const [reduced, setReduced] = useState(false);
   // gate: disclaimer open. leaving: disclaimer fading out. intro: logo reveal. travel: logo flies to the header. film: free to scroll.
@@ -247,8 +248,15 @@ export default function Walkthrough() {
     const sync = () => setReduced(preference.matches);
     sync();
     preference.addEventListener('change', sync);
+    const narrow = matchMedia('(max-width: 767px) and (max-aspect-ratio: 2/3)');
+    const orient = () => setPortrait(narrow.matches);
+    orient();
+    narrow.addEventListener('change', orient);
     setChecked(true);
-    return () => preference.removeEventListener('change', sync);
+    return () => {
+      narrow.removeEventListener('change', orient);
+      preference.removeEventListener('change', sync);
+    };
   }, []);
 
   // Only the disclaimer owns the scroll lock. A swipe can skip the logo.
@@ -323,18 +331,22 @@ export default function Walkthrough() {
     const player = filmPlayback('walk', (movie, frame) => {
       displayed = frame;
       const w = surface.width, h = surface.height;
-      const sw = movie.videoWidth || movie.naturalWidth;
-      const sh = movie.videoHeight || movie.naturalHeight;
+      const sw = movie.displayWidth || movie.videoWidth || movie.naturalWidth;
+      const sh = movie.displayHeight || movie.videoHeight || movie.naturalHeight;
       const scale = Math.max(w / sw, h / sh);
       const dw = sw * scale, dh = sh * scale;
       const tracking = 1 - smooth(.78, 1.55, w/h);
-      const center = .5 + (subjectX(frame)-.5)*tracking;
+      // Portrait clips keep the full 1080 rows and only remove off-screen columns.
+      const subject = subjectX(frame);
+      const center = sw === 768 && sh === 1080
+        ? (subject*1920 - 2*Math.round((subject*1920 - 384)/2)) / sw
+        : .5 + (subject-.5)*tracking;
       const x = Math.min(0, Math.max(w-dw, w/2 - dw*center));
       context.drawImage(movie, x, (h-dh)/2, dw, dh);
       write('--film-ready','1');
       release();
       schedule();
-    }, () => setReduced(true));
+    }, () => setReduced(true), portrait);
     const timeout = setTimeout(release, 1500);
     function onScroll() {
       target = clamp01((scrollY-trackTop)/trackSpan);
@@ -418,7 +430,7 @@ export default function Walkthrough() {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', measure);
     };
-  }, [checked, reduced]);
+  }, [checked, reduced, portrait]);
 
   const showGate = checked && (phase === 'gate' || phase === 'leaving');
   const landed = phase === 'film';
@@ -426,7 +438,7 @@ export default function Walkthrough() {
   return (
     <div className="cine">
       <link rel="stylesheet" href="/cinematic/cinematic.css" />
-      <link rel="preload" as="fetch" crossOrigin="anonymous" media="(max-width: 767px) and (prefers-reduced-motion: no-preference)" href="/cinematic/v21/mobile/walk00.mp4" fetchPriority="high" />
+      <link rel="preload" as="fetch" crossOrigin="anonymous" media="(max-width: 767px) and (max-aspect-ratio: 2/3) and (prefers-reduced-motion: no-preference)" href="/cinematic/v21/portrait/walk00.mp4" fetchPriority="high" />
       {showGate && <Gate onAgree={agree} leaving={phase === 'leaving'} />}
       <main className={styles.page} inert={!ok}>
         {reduced ? (

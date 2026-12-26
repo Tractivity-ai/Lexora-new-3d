@@ -27,8 +27,8 @@
 .leafBack{transform:rotateY(180deg);background:linear-gradient(270deg,#d9c9a4,#e8dbbb 30%)}
 .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#09070566 0%,transparent 30%)}
 .bloom{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse 60% 70% at 50% 50%,#ffe2b8,#f0a95a66 50%,transparent 80%)}
-.grain{position:absolute;inset:0;pointer-events:none;background:url('/cinematic/ui/grain.png') 0 0/64px 64px;opacity:.14}
-.header{position:absolute;z-index:3;top:max(1rem,env(safe-area-inset-top));inset-inline:1.15rem;display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.grain{position:absolute;inset:0;pointer-events:none;background:url('/cinematic/ui/grain.png') 0 0/64px 64px;opacity:.045}
+.header{position:absolute;z-index:6;top:max(1rem,env(safe-area-inset-top));inset-inline:1.15rem;display:flex;align-items:center;justify-content:space-between;gap:.75rem}
 .header::before{content:"";position:absolute;inset:-1.4rem -1.4rem -3rem;z-index:-1;pointer-events:none;background:linear-gradient(#070504a8,#07050466 45%,transparent)}
 .headLogo{display:block;width:clamp(9.5rem,40vw,14rem);height:auto}
 .pill{display:inline-flex;align-items:center;min-height:2.75rem;padding:0 1rem;border-radius:50rem;font-size:.78rem;color:#f5ede2;text-decoration:none;background:#120d09cc;border:1px solid #efdbc866}
@@ -101,7 +101,7 @@
 .copy .actions{margin-top:.85rem}
 .copy .list li{padding:.42rem 0;line-height:1.4}
 .cta{background:none}
-.ctaInner{position:relative}
+.ctaInner{position:relative;pointer-events:auto}
 @media(min-width:768px){
   .copy{left:4.5vw;right:auto;top:35%;bottom:auto;width:min(34vw,29rem);max-width:none}
   .copy .title,.cta .title{font-size:clamp(1.8rem,3.1vw,3rem);line-height:1.08;margin:.6rem 0 .9rem}

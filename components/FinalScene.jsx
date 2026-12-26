@@ -171,14 +171,18 @@ export default function FinalScene() {
       target = ((window.scrollY - top0) / vh) * 100;
       root.style.visibility = target < 0 ? 'hidden' : 'visible';
       if (target < 0) {
+        if (head.style.visibility === 'visible') {
+          head.style.visibility = cta.style.visibility = 'hidden';
+          for (const {el} of copies) el.style.visibility = 'hidden';
+        }
         current = 0; pump();
-        if (target >= -980) wake();
+        if (target >= -980 && shown !== 0) wake();
         return;
       }
       pump();
       if (!raf) raf = requestAnimationFrame(tick);
     };
-    const wake = () => { if (!raf && target >= -980) raf = requestAnimationFrame(tick); };
+    const wake = () => { if (!raf && target >= -980 && (target >= 0 || shown !== 0)) raf = requestAnimationFrame(tick); };
     function tick(now) {
       raf = 0;
       const dt = Math.min(.05, (now - (lastNow || now - 16)) / 1000); lastNow = now;
@@ -190,7 +194,8 @@ export default function FinalScene() {
       back.style.opacity = '1';
       // Prime the first image while this section is still off-screen. Its fallback remains
       // visible if a fast scroll outruns decoding, so the two sticky stages cannot expose a gap.
-      draw(frameAt(Math.max(0,u)), Math.max(0,u));
+      draw(frameAt(Math.max(0,u)));
+
       root.style.visibility = target < 0 ? 'hidden' : 'visible';
       head.style.visibility = target < 0 ? 'hidden' : 'visible';
       head.style.opacity = '1';
@@ -219,7 +224,6 @@ export default function FinalScene() {
       }
       const c = active === 3 ? (paused ? 1 : Math.max(.78,smooth(560,610,copyU))) : 0;
       cta.style.setProperty('--c', c.toFixed(3));
-      cta.style.pointerEvents = c > .6 ? 'auto' : 'none';
       cta.inert = c <= .58;
       cta.style.visibility = c < .002 || target < 0 ? 'hidden' : 'visible';
 
