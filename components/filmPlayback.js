@@ -11,6 +11,40 @@ export function filmPlayback(clip, present, fail) {
   let wanted = 0, active = 0, direction = 1, disposed = false, shown = -1;
   const valid = i => i >= 0 && i < offsets.length;
 
+  // Keep a continuous seekable copy in memory so a slow segment never blanks the canvas.
+  const guide = document.createElement('video');
+  const controller = new AbortController();
+  const failed = new Set();
+  let usingGuide = false, guideFailed = false, guideLoaded = false;
+  guide.muted = true;
+  guide.playsInline = true;
+  guide.preload = 'auto';
+  function backup(redraw = false) {
+    if (disposed || guide.seeking || guide.readyState < 2) return;
+    const hd = players.get(active);
+    if (hd && hd.readyState >= 2 && !usingGuide) return;
+    const frame = Math.round(guide.currentTime * 36);
+    if ((frame === wanted && (shown !== frame || redraw)) || (frame-shown)*(wanted-frame)>0) {
+      usingGuide = true;
+      shown = frame;
+      present(guide, frame);
+    }
+    if (frame !== wanted) guide.currentTime = (wanted+.15)/36;
+  }
+  guide.onloadeddata = guide.onseeked = guide.oncanplay = () => backup();
+  function noGuide() {
+    if (disposed) return;
+    guideFailed = true;
+    if (failed.has(active)) fail();
+  }
+  guide.onerror = noGuide;
+  fetch('/cinematic/v21/' + (clip === 'walk' ? 'fallback' : 'close') + '.mp4',
+    {signal: controller.signal, priority: 'high'})
+    .then(r => { if (!r.ok) throw Error(r.status); return r.blob(); })
+    .then(blob => { if (!disposed) guide.src = URL.createObjectURL(blob); })
+    .catch(noGuide)
+    .finally(() => { if (!disposed) { guideLoaded = true; prepare(); } });
+
   function release(i) {
     const video = players.get(i);
     video.onloadeddata = video.onseeked = video.oncanplay = video.onerror = null;
@@ -27,8 +61,9 @@ export function filmPlayback(clip, present, fail) {
     const frame = offsets[i] + Math.round(video.currentTime * 36);
     // Prime the first or last frame of either neighbour without painting it.
     const goal = i === active ? wanted : i < active ? offsets[i+1]-1 : offsets[i];
-    if (i === active && (redraw || frame !== shown) &&
+    if (i === active && (redraw || frame !== shown || usingGuide) &&
         (shown < 0 || frame === goal || (frame-shown)*(goal-frame) > 0)) {
+      usingGuide = false;
       shown = frame;
       present(video, frame);
     }
@@ -36,19 +71,19 @@ export function filmPlayback(clip, present, fail) {
   }
 
   function prime(i) {
-    if (!valid(i) || !blobs.has(i) || players.has(i) || Math.abs(active-i)>1) return;
+    if (!valid(i) || failed.has(i) || !blobs.has(i) || players.has(i) || Math.abs(active-i)>1) return;
     const movie = document.createElement('video');
     players.set(i, movie);
     movie.muted = true;
     movie.playsInline = true;
     movie.preload = 'auto';
     movie.onloadeddata = movie.onseeked = movie.oncanplay = () => seek(i);
-    movie.onerror = () => { if (!disposed) fail(); };
+    movie.onerror = () => { if (!disposed) { failed.add(i); release(i); if (guideFailed) fail(); else backup(); } };
     movie.src = URL.createObjectURL(blobs.get(i));
   }
 
   async function load(i) {
-    if (!valid(i) || pending.has(i) || blobs.has(i)) return;
+    if (!valid(i) || failed.has(i) || pending.has(i) || blobs.has(i)) return;
     const abort = new AbortController();
     pending.set(i, abort);
     const url = clip === 'end'
@@ -66,11 +101,12 @@ export function filmPlayback(clip, present, fail) {
           return;
         } catch {
           if (disposed) return;
-          if (attempt === 2) { if (active === i) fail(); return; }
+          if (attempt === 2) { failed.add(i); if (active === i && guideFailed) fail(); return; }
         }
       }
     } finally {
       pending.delete(i);
+      if (!disposed) prepare();
     }
   }
 
@@ -80,7 +116,7 @@ export function filmPlayback(clip, present, fail) {
     for (const step of [0,1,-1,2,3,4,5,6]) {
       const i = active + step * direction;
       if (!valid(i)) continue;
-      load(i);
+      if (pending.size < 3 && (guideLoaded || (clip === 'walk' && i < 2))) load(i);
       prime(i);
       if (i !== active) seek(i);
     }
@@ -99,10 +135,16 @@ export function filmPlayback(clip, present, fail) {
         prepare();
       }
       seek(active);
+      backup();
     },
-    redraw() { seek(active, true); },
+    redraw() { seek(active, true); backup(true); },
     dispose() {
       disposed = true;
+      controller.abort();
+      guide.onloadeddata = guide.onseeked = guide.oncanplay = guide.onerror = null;
+      if (guide.src) URL.revokeObjectURL(guide.src);
+      guide.removeAttribute('src');
+      guide.load();
       for (const abort of pending.values()) abort.abort();
       for (const i of players.keys()) release(i);
       blobs.clear();
