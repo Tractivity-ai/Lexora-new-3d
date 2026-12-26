@@ -5,9 +5,9 @@
 .page{--arrive:cubic-bezier(.16,1,.3,1);--fly:cubic-bezier(.76,0,.24,1);--cream:#f5ede2;--sand:#e3c8a9;background:#080706;color:var(--cream);min-height:100svh;font-family:WalkthroughManrope,system-ui,sans-serif}
 
 /* Phone first. */
-.timeline{position:relative;height:2570svh}
-.screen{--hero:1;--court:0;--court-out:1;--arb:0;--arb-out:1;--prop:0;--prop-out:1;--bank:0;--bank-out:1;--corp:0;--corp-out:1;--fam:0;--fam-out:1;--firm:0;--firm-out:1;--mis:0;--mid:0;--mid-out:1;--glow:0;position:sticky;top:0;height:100svh;isolation:isolate;overflow:hidden;background:#080706}
-.film{position:absolute;inset:0;width:100%;height:100%;display:block;transform:scale(1.035);transition:transform 2.8s var(--arrive)}
+.timeline{position:relative;height:2570vh;height:2570svh}
+.screen{--hero:1;--court:0;--court-out:1;--arb:0;--arb-out:1;--prop:0;--prop-out:1;--bank:0;--bank-out:1;--corp:0;--corp-out:1;--fam:0;--fam-out:1;--firm:0;--firm-out:1;--mis:0;--mid:0;--mid-out:1;--glow:0;position:sticky;top:0;height:100vh;height:100svh;isolation:isolate;overflow:hidden;background:#080706}
+.film{pointer-events:none;position:absolute;inset:0;width:100%;height:100%;display:block;transform:scale(1.035);transition:transform 2.8s var(--arrive)}
 .screen[data-phase=travel] .film,.screen[data-phase=film] .film{transform:none}
 /* A fine, still dither, just enough to break up banding in the dark gradients. It no longer moves with the film:
    moving grain read as flicker and made the frames look noisy. Normal blending keeps compositing cheap. */
@@ -88,12 +88,12 @@
 /* Loader: the logo is drawn in, holds while the opening frames arrive, then flies to the header corner. */
 .loading{position:absolute;inset:0;z-index:5;display:grid;place-items:center;overflow:hidden}
 .loading[data-landed=true]{visibility:hidden;pointer-events:none}
-.veil{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,#1d140c,#080605 72%);transition:opacity 1.2s ease .25s}
+.veil{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,#1d140c,#080605 72%);transition:opacity .68s ease}
 .loading[data-ready=true] .veil{opacity:0}
 .aura{position:absolute;left:50%;top:50%;width:min(70vw,46rem);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(#f0b86a24,transparent 65%);opacity:0;transition:opacity .7s ease}
 .screen[data-phase=intro] .aura{opacity:1;animation:breathe 3.6s ease-in-out infinite}
-.loadLogo{position:relative;display:block;width:clamp(11rem,52vw,19rem);transform-origin:0 0;transition:transform 1.15s var(--fly);opacity:0;will-change:transform}
-.screen[data-phase=intro] .loadLogo,.screen[data-phase=travel] .loadLogo{opacity:1;animation:logoIn 1.4s var(--arrive) both}
+.loadLogo{position:relative;display:block;width:clamp(11rem,52vw,19rem);transform-origin:0 0;transition:transform .72s var(--fly);opacity:0;will-change:transform}
+.screen[data-phase=intro] .loadLogo,.screen[data-phase=travel] .loadLogo{opacity:1;animation:logoIn .72s var(--arrive) both}
 .loadLogo img{display:block;width:100%;height:auto}
 .logoBase{opacity:.6;transition:opacity .8s ease .2s}
 .loading[data-ready=true] .logoBase{opacity:1}
@@ -102,7 +102,7 @@
 /* A hairline progress rule, shown only when the network is slow enough to keep the logo waiting. */
 .bar{position:absolute;left:50%;top:calc(50% + clamp(3.2rem,9vw,5.2rem));width:clamp(6rem,24vw,9rem);height:1px;translate:-50% 0;background:#efdbc82e;opacity:0;transition:opacity .6s ease}
 .bar::after{content:"";position:absolute;inset:0;background:#efdbc8b3;transform:scaleX(var(--p));transform-origin:0 50%;transition:transform .4s ease}
-.screen[data-phase=intro] .loading[data-loaded=false] .bar{opacity:1;transition-delay:1.6s}
+.screen[data-phase=intro] .loading[data-loaded=false] .bar{opacity:1;transition-delay:.4s}
 @keyframes logoIn{from{opacity:0;clip-path:inset(0 100% 0 0);filter:blur(8px)}55%{filter:blur(0)}to{opacity:1;clip-path:inset(0 0 0 0);filter:none}}
 @keyframes shine{from{opacity:1;-webkit-mask-position:130% 0;mask-position:130% 0}to{opacity:1;-webkit-mask-position:-30% 0;mask-position:-30% 0}}
 @keyframes breathe{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1.05)}}

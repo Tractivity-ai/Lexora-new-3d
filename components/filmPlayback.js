@@ -15,7 +15,7 @@ export function filmPlayback(clip, present, fail) {
   const guide = document.createElement('video');
   const controller = new AbortController();
   const failed = new Set();
-  let usingGuide = false, guideFailed = false, guideLoaded = false;
+  let usingGuide = false, guideLoaded = false;
   guide.muted = true;
   guide.playsInline = true;
   guide.preload = 'auto';
@@ -23,29 +23,79 @@ export function filmPlayback(clip, present, fail) {
     if (disposed || guide.seeking || guide.readyState < 2) return;
     const hd = players.get(active);
     // A local seek briefly lowers readyState. Stay in HD during that decode.
-    if (hd && (hd.seeking || hd.readyState >= 2)) return;
+    if (!rescue && hd && (hd.seeking || hd.readyState >= 2)) return;
     const frame = Math.round(guide.currentTime * 36);
     if ((frame === wanted && (shown !== frame || redraw)) || (frame-shown)*(wanted-frame)>0) {
       usingGuide = true;
-      shown = frame;
-      present(guide, frame);
+      painted(guide, frame);
     }
     if (frame !== wanted) guide.currentTime = (wanted+.15)/36;
   }
   guide.onloadeddata = guide.onseeked = guide.oncanplay = () => backup();
   function noGuide() {
     if (disposed) return;
-    guideFailed = true;
-    if (failed.has(active)) fail();
+    watch();
   }
   guide.onerror = noGuide;
   const buffer = clip === 'end' ? 'close' : quality === 'desktop' ? 'guide720' : 'fallback';
-  fetch('/cinematic/v21/' + buffer + '.mp4',
-    {signal: controller.signal, priority: 'high'})
-    .then(r => { if (!r.ok) throw Error(r.status); return r.blob(); })
-    .then(blob => { if (!disposed) guide.src = URL.createObjectURL(blob); })
-    .catch(noGuide)
-    .finally(() => { if (!disposed) { guideLoaded = true; prepare(); } });
+  function loadGuide() {
+    if (disposed) return;
+    fetch('/cinematic/v21/' + buffer + '.mp4',
+      {signal: controller.signal, priority: 'low'})
+      .then(r => { if (!r.ok) throw Error(r.status); return r.blob(); })
+      .then(blob => { if (!disposed) guide.src = URL.createObjectURL(blob); })
+      .catch(noGuide)
+      .finally(() => { if (!disposed) { guideLoaded = true; prepare(); } });
+  }
+
+  // Some phones never decode a video in low power mode. Use individual
+  // frames from the same master only if the playhead stops responding.
+  let timer, rescue = false, image, lastStill, failedImages = 0;
+  function painted(source, frame) {
+    lastStill = null;
+    clearTimeout(timer);
+    timer = undefined;
+    rescue = false;
+    shown = frame;
+    present(source, frame);
+    watch();
+  }
+  function watch() {
+    if (disposed || timer || shown === wanted) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      rescue = true;
+      backup();
+      still();
+    }, shown < 0 ? 450 : 240);
+  }
+  function still() {
+    if (!rescue || disposed || image || shown === wanted) return;
+    const frame = Math.round(wanted / 3) * 3;
+    if (frame === shown) return;
+    image = new Image();
+    image.decoding = 'async';
+    image.onload = () => {
+      const loaded = image;
+      image = null;
+      if (disposed || !rescue) return;
+      failedImages = 0;
+      if (shown < 0 || Math.abs(frame-wanted) < Math.abs(shown-wanted)) {
+        usingGuide = true;
+        shown = frame;
+        lastStill = loaded;
+        present(loaded, frame);
+      }
+      if (frame !== Math.round(wanted / 3) * 3) still();
+    };
+    image.onerror = () => {
+      image = null;
+      if (disposed || !rescue) return;
+      if (++failedImages >= 3) fail();
+      else watch();
+    };
+    image.src = '/cinematic/v21/rescue/' + clip + (frame/3) + '.webp';
+  }
 
   function release(i) {
     const video = players.get(i);
@@ -66,8 +116,7 @@ export function filmPlayback(clip, present, fail) {
     if (i === active && (redraw || frame !== shown || usingGuide) &&
         (shown < 0 || frame === goal || (frame-shown)*(goal-frame) > 0)) {
       usingGuide = false;
-      shown = frame;
-      present(video, frame);
+      painted(video, frame);
     }
     if (goal !== frame) video.currentTime = (goal-offsets[i]+.15) / 36;
   }
@@ -80,7 +129,7 @@ export function filmPlayback(clip, present, fail) {
     movie.playsInline = true;
     movie.preload = 'auto';
     movie.onloadeddata = movie.onseeked = movie.oncanplay = () => seek(i);
-    movie.onerror = () => { if (!disposed) { failed.add(i); release(i); if (guideFailed) fail(); else backup(); } };
+    movie.onerror = () => { if (!disposed) { failed.add(i); release(i); backup(); watch(); } };
     movie.src = URL.createObjectURL(blobs.get(i));
   }
 
@@ -103,7 +152,7 @@ export function filmPlayback(clip, present, fail) {
           return;
         } catch {
           if (disposed) return;
-          if (attempt === 2) { failed.add(i); if (active === i && guideFailed) fail(); return; }
+          if (attempt === 2) { failed.add(i); watch(); return; }
         }
       }
     } finally {
@@ -118,17 +167,18 @@ export function filmPlayback(clip, present, fail) {
     for (const step of [0,1,-1,2,3,4,5,6]) {
       const i = active + step * direction;
       if (!valid(i)) continue;
-      if (pending.size < 3 && (guideLoaded || (clip === 'walk' && i < 2))) load(i);
+      if (pending.size < 3 && (i === active || (guideLoaded && !failed.has(active)) || (blobs.has(active) && step === 1))) load(i);
       prime(i);
       if (i !== active) seek(i);
     }
   }
 
   prepare();
+  const guideTimer = setTimeout(loadGuide, clip === 'walk' ? 550 : 0);
   return {
     request(frame) {
       const next = Math.round(frame);
-      const index = offsets.findLastIndex(start => start <= next);
+      const index = clip === 'walk' ? Math.floor(next / 54) : 0;
       const sign = Math.sign(next-wanted) || direction;
       wanted = next;
       if (index !== active || direction !== sign) {
@@ -138,10 +188,18 @@ export function filmPlayback(clip, present, fail) {
       }
       seek(active);
       backup();
+      if (rescue) still(); else watch();
     },
-    redraw() { seek(active, true); backup(true); },
+    redraw() {
+      if (lastStill) present(lastStill, shown);
+      seek(active, true);
+      backup(true);
+    },
     dispose() {
       disposed = true;
+      clearTimeout(timer);
+      clearTimeout(guideTimer);
+      if (image) image.onload = image.onerror = null;
       controller.abort();
       guide.onloadeddata = guide.onseeked = guide.oncanplay = guide.onerror = null;
       if (guide.src) URL.revokeObjectURL(guide.src);

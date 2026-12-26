@@ -153,12 +153,13 @@ export default function FinalScene() {
     const measure = () => {
       vw = root.clientWidth; vh = root.clientHeight;
       const dpr = Math.min(vw < 768 ? 2 : 1.5, window.devicePixelRatio || 1);
+      top0 = sec.getBoundingClientRect().top + window.scrollY;
+      if (canvas.width === Math.round(vw*dpr) && canvas.height === Math.round(vh*dpr)) return;
       const old = document.createElement('canvas'); old.width = canvas.width; old.height = canvas.height;
       if (shown >= 0) old.getContext('2d').drawImage(canvas,0,0);
       canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
       if (shown >= 0) canvas.getContext('2d').drawImage(old,0,0,canvas.width,canvas.height);
       player?.redraw();
-      top0 = sec.getBoundingClientRect().top + window.scrollY;
     };
     const draw = index => {
       root.dataset.requestedFrame = String(Math.round(index)+1);

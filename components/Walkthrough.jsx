@@ -41,8 +41,8 @@ function walkFrame(progress) {
 
 // Intro timing, in ms, counted from "I agree".
 const GATE_OUT = 650;
-const LOGO_HOLD = 1700;
-const TRAVEL = 1150;
+const LOGO_HOLD = 760;
+const TRAVEL = 720;
 
 // Film frames where one clip ends and the next begins (pair lo, lo+1): never blended.
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -251,12 +251,32 @@ export default function Walkthrough() {
     return () => preference.removeEventListener('change', sync);
   }, []);
 
-  // The page stays still while the disclaimer and the logo intro are on screen.
+  // Only the disclaimer owns the scroll lock. A swipe can skip the logo.
   useEffect(() => {
-    if (phase === 'film') return;
+    if (phase !== 'gate') return;
     const root = document.documentElement;
+    const previous = root.style.overflow;
     root.style.overflow = 'hidden';
-    return () => { root.style.overflow = ''; };
+    return () => { root.style.overflow = previous; };
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase === 'gate' || phase === 'film') return;
+    const skip = () => setPhase('film');
+    window.addEventListener('scroll', skip, { passive: true });
+    return () => window.removeEventListener('scroll', skip);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'leaving') return;
+    const timer = setTimeout(() => setPhase('intro'), GATE_OUT);
+    return () => clearTimeout(timer);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'intro') return;
+    const timer = setTimeout(() => setHeld(true), LOGO_HOLD);
+    return () => clearTimeout(timer);
   }, [phase]);
 
   function agree() {
@@ -264,8 +284,6 @@ export default function Walkthrough() {
     try { sessionStorage.setItem('lx_ok', '1'); } catch {}
     if (reduced) { setPhase('film'); return; }
     setPhase('leaving');
-    setTimeout(() => setPhase('intro'), GATE_OUT);
-    setTimeout(() => setHeld(true), GATE_OUT + LOGO_HOLD);
   }
 
   // Once the logo has held and the opening frames are ready, it travels to the header corner, then hands over to the real header logo.
@@ -305,8 +323,10 @@ export default function Walkthrough() {
     const player = filmPlayback('walk', (movie, frame) => {
       displayed = frame;
       const w = surface.width, h = surface.height;
-      const scale = Math.max(w / movie.videoWidth, h / movie.videoHeight);
-      const dw = movie.videoWidth * scale, dh = movie.videoHeight * scale;
+      const sw = movie.videoWidth || movie.naturalWidth;
+      const sh = movie.videoHeight || movie.naturalHeight;
+      const scale = Math.max(w / sw, h / sh);
+      const dw = sw * scale, dh = sh * scale;
       const tracking = 1 - smooth(.78, 1.55, w/h);
       const center = .5 + (subjectX(frame)-.5)*tracking;
       const x = Math.min(0, Math.max(w-dw, w/2 - dw*center));
@@ -315,20 +335,27 @@ export default function Walkthrough() {
       release();
       schedule();
     }, () => setReduced(true));
-    const timeout = setTimeout(release, 4500);
+    const timeout = setTimeout(release, 1500);
     function onScroll() {
       target = clamp01((scrollY-trackTop)/trackSpan);
       schedule();
     }
     function measure() {
       const ratio = Math.min(devicePixelRatio || 1, 2);
-      surface.width = Math.round(surface.clientWidth * ratio);
-      surface.height = Math.round(surface.clientHeight * ratio);
+      const width = Math.round(surface.clientWidth * ratio);
+      const height = Math.round(surface.clientHeight * ratio);
+      const changed = width !== surface.width || height !== surface.height;
+      if (changed) {
+        surface.width = width;
+        surface.height = height;
+      }
       trackTop = track.getBoundingClientRect().top + scrollY;
-      trackSpan = Math.max(1, track.offsetHeight - innerHeight);
-      player.redraw();
+      trackSpan = Math.max(1, track.offsetHeight - stage.clientHeight);
+      if (changed) player.redraw();
       onScroll();
     }
+    let lastCopy = -1;
+    const articles = new Map(Array.from(stage.querySelectorAll('[data-cta-scene]'), node => [node.dataset.ctaScene, node]));
     function tick(now) {
       work = 0;
       const dt = Math.min(.05, (now - (lastTick || now - 16))/1000);
@@ -339,12 +366,16 @@ export default function Walkthrough() {
       const presented = displayed;
       flag("frame", String(presented + 1));
       flag("requestedFrame", String(wanted + 1));
+      if (Math.abs(target-current) > .00015) schedule(); else lastTick = 0;
+      if (presented === lastCopy) return;
+      lastCopy = presented;
       const points = [
         ['hero', 0], ['mid', 107], ['court', 204], ['arb', 413],
         ['prop', 545], ['bank', 685], ['corp', 811], ['fam', 1008],
         ['firm', 1136], ['mis', 1326],
       ];
-      const activeIndex = points.findLastIndex(([, start]) => presented >= start);
+      let activeIndex = points.length - 1;
+      while (activeIndex > 0 && points[activeIndex][1] > presented) activeIndex--;
       for (let i = 0; i < points.length; i++) {
         const [name, from] = points[i];
         const to = points[i + 1]?.[1] ?? LAST + 24;
@@ -366,16 +397,15 @@ export default function Walkthrough() {
         write('--' + name, enter.toFixed(3));
         write('--' + name + '-out', leave.toFixed(3));
         flag(name, opacity > .015 ? 'on' : 'off');
-        const article = stage.querySelector('[data-cta-scene="' + name + '"]');
-        if (article) {
+        const article = articles.get(name);
+        if (article && (opacity || article.getAttribute('aria-hidden') !== 'true')) {
           article.style.setProperty('--copy-v', opacity.toFixed(3));
           article.style.setProperty('--copy-shift', copyShift.toFixed(2) + 'px');
           article.inert = opacity <= .58;
           article.setAttribute('aria-hidden', opacity <= .015 ? 'true' : 'false');
         }
       }
-      write('--cta-frame', displayed >= 0 ? '1' : '0');
-      if (Math.abs(target-current) > .00015) schedule(); else lastTick = 0;
+      write('--cta-frame', '1');
     }
     measure();
     current = target;
@@ -396,7 +426,7 @@ export default function Walkthrough() {
   return (
     <div className="cine">
       <link rel="stylesheet" href="/cinematic/cinematic.css" />
-      {/* No preload tag: the engine starts fetching on mount, behind the disclaimer, which is earlier than the film is ever shown. */}
+      <link rel="preload" as="fetch" crossOrigin="anonymous" media="(max-width: 767px) and (prefers-reduced-motion: no-preference)" href="/cinematic/v21/mobile/walk00.mp4" fetchPriority="high" />
       {showGate && <Gate onAgree={agree} leaving={phase === 'leaving'} />}
       <main className={styles.page} inert={!ok}>
         {reduced ? (
@@ -480,8 +510,3 @@ export default function Walkthrough() {
     </div>
   );
 }
-
-
-
-
-
