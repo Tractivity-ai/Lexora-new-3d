@@ -199,7 +199,7 @@ export default function FinalScene() {
       const dt = Math.min(.05, (now - (lastNow || now - 16)) / 1000); lastNow = now;
       const goal = Math.min(END_U, Math.max(0, target));
       const d = goal - current;
-      current = Math.abs(d) < .02 ? goal : current + d * (1 - Math.exp(-dt * 12.64));
+      current = Math.abs(d) < .02 ? goal : current + d * (1 - Math.exp(-dt * (vw < 768 ? 19 : 12.64)));
       const u = current;
 
       back.style.opacity = '1';

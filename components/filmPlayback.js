@@ -12,6 +12,42 @@ export function filmPlayback(clip, present, fail, portrait = false) {
   video.preload = 'auto';
   let wanted = 0, shown = -1, disposed = false, redraw = false, timer, image, still;
   let errors = 0;
+  // Reuse recent full-resolution frames while the native seek catches up.
+  // Limit the extra surfaces to 24 MiB for the walk and 8 MiB for the ending.
+  const recent = new Map();
+  const budget = quality === 'mobile' ? (walk ? 24 : 8) * 1024 * 1024 : 0;
+  function remember(frame) {
+    const w = video.videoWidth, h = video.videoHeight;
+    const limit = Math.floor(budget / (w*h*4));
+    if (!limit || !w || !h || recent.has(frame)) return;
+    let surface;
+    if (recent.size >= limit) {
+      const oldest = recent.keys().next().value;
+      surface = recent.get(oldest);
+      recent.delete(oldest);
+    } else {
+      surface = document.createElement('canvas');
+      surface.width = w;
+      surface.height = h;
+    }
+    const ctx = surface.getContext('2d', { alpha: false });
+    if (!ctx || ctx.isContextLost?.()) return;
+    ctx.drawImage(video, 0, 0);
+    recent.set(frame, surface);
+  }
+  function replay() {
+    let best = shown;
+    for (const n of recent.keys()) {
+      if (n === wanted || (n-best)*(wanted-n) > 0) best = n;
+    }
+    if (best === shown && !redraw) return;
+    const surface = recent.get(best);
+    if (!surface || surface.getContext('2d').isContextLost?.()) return;
+    shown = best;
+    still = null;
+    redraw = false;
+    present(surface, best);
+  }
   function watch() {
     if (disposed || timer || wanted === shown) return;
     timer = setTimeout(() => {
@@ -52,8 +88,9 @@ export function filmPlayback(clip, present, fail, portrait = false) {
       shown = frame;
       redraw = false;
       present(video,frame);
+      if (budget) remember(frame);
     }
-    if (frame !== wanted) video.currentTime = (wanted+.1)/36;
+    if (frame !== wanted && (shown !== wanted || still)) video.currentTime = (wanted+.1)/36;
     watch();
   }
   video.onloadeddata = video.onseeked = video.oncanplay = sync;
@@ -67,16 +104,20 @@ export function filmPlayback(clip, present, fail, portrait = false) {
   return {
     request(frame) {
       wanted = Math.max(0,Math.min(last,Math.round(frame)));
+      if (budget && shown !== wanted) replay();
       sync();
       watch();
     },
     redraw() {
       redraw = true;
       if (still) present(still,shown);
+      else if (budget) replay();
       sync();
     },
     dispose() {
       disposed = true;
+      for (const surface of recent.values()) surface.width = 0;
+      recent.clear();
       clearTimeout(timer);
       if (image) image.onload = image.onerror = null;
       video.onloadedmetadata = video.onloadeddata = video.onseeked = video.oncanplay = video.onerror = null;

@@ -333,8 +333,8 @@ export default function Walkthrough() {
     const player = filmPlayback('walk', (movie, frame) => {
       displayed = frame;
       const w = surface.width, h = surface.height;
-      const sw = movie.displayWidth || movie.videoWidth || movie.naturalWidth;
-      const sh = movie.displayHeight || movie.videoHeight || movie.naturalHeight;
+      const sw = movie.displayWidth || movie.videoWidth || movie.naturalWidth || movie.width;
+      const sh = movie.displayHeight || movie.videoHeight || movie.naturalHeight || movie.height;
       const scale = Math.max(w / sw, h / sh);
       const dw = sw * scale, dh = sh * scale;
       const tracking = 1 - smooth(.78, 1.55, w/h);
@@ -376,13 +376,14 @@ export default function Walkthrough() {
       const dt = Math.min(.05, (now - (lastTick || now - 16))/1000);
       lastTick = now;
       // V16 advances 19% of the remaining distance per 60 Hz tick.
-      current = Math.abs(target-current) < .00015 ? target : current + (target-current)*(1-Math.exp(-dt*12.64));
+      current = Math.abs(target-current) < .00015 ? target : current + (target-current)*(1-Math.exp(-dt*(stageWidth < 768 ? 19 : 12.64)));
+      if (Math.abs(target-current) <= .00015) current = target;
       const wanted = walkFrame(current);
       player.request(wanted);
       const presented = displayed;
       flag("frame", String(presented + 1));
       flag("requestedFrame", String(wanted + 1));
-      if (Math.abs(target-current) > .00015) schedule(); else lastTick = 0;
+      if (current !== target) schedule(); else lastTick = 0;
       if (presented === lastCopy) return;
       lastCopy = presented;
       const points = [
