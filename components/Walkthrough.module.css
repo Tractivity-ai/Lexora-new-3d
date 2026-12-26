@@ -75,15 +75,7 @@
 .court li,.arb li,.prop li,.bank li,.corp li,.fam li,.firm li,.mis li,.stillCopy li{padding:.55rem 0;color:#f2e6d6;font-size:.88rem;line-height:1.4}
 .actions{display:flex;flex-wrap:wrap;gap:.6rem}
 
-/* Hero entrance plays once, when the logo starts its flight, not behind the disclaimer.
-   It animates the translate property, so the scroll-driven transform keeps working afterwards. */
-.screen .hero .w{translate:0 115%}
-.screen .hero .actions>a{opacity:0}
-.screen[data-phase=travel] .hero .w,.screen[data-phase=film] .hero .w{animation:mask-rise 1.25s var(--arrive) both;animation-delay:calc(.45s + var(--i) * .055s)}
-.screen[data-phase=travel] .hero .actions>a,.screen[data-phase=film] .hero .actions>a{animation:rise 1s var(--arrive) both;animation-delay:1.15s}
-.screen[data-phase=travel] .hero .actions>a+a,.screen[data-phase=film] .hero .actions>a+a{animation-delay:1.25s}
-@keyframes mask-rise{from{translate:0 115%}to{translate:0 0}}
-@keyframes rise{from{opacity:0;translate:0 .6rem}to{opacity:1;translate:0 0}}
+
 
 /* Loader: the logo is drawn in, holds while the opening frames arrive, then flies to the header corner. */
 .loading{position:absolute;inset:0;z-index:5;display:grid;place-items:center;overflow:hidden}
@@ -157,7 +149,7 @@
 .screen [data-cta-scene] .sceneActions {opacity:1;transform:none;pointer-events:auto}
 .screen [data-cta-scene][inert] .sceneActions {pointer-events:none}
 .screen [data-cta-scene] li::before {transform:none;opacity:.65}
-.screen[data-phase=travel] [data-cta-scene=hero] {animation:rise .9s var(--arrive) both}
+
 .screen::after {background:radial-gradient(ellipse at 50% 47%,transparent 62%,#05030255 100%),linear-gradient(#09070566,transparent 16%)}
 .screen .grain {opacity:.055}
 .screen .glow {opacity:calc(var(--glow) * .18)}
@@ -215,3 +207,110 @@
 .screen .film{opacity:var(--film-ready,0)}
 @media(max-width:767px) and (max-aspect-ratio:4/5){.screen::before{background-image:linear-gradient(#0003,#0003),url('/cinematic/v19-polish/mobile/0000.webp')}}
 @media(max-width:767px) and (min-aspect-ratio:4/5){.screen::before{background-image:linear-gradient(#0003,#0003),url('/cinematic/v19-polish/mobile/0000.webp')}}
+
+/* Premium Motion V1. All chapters share a rhythm, with a gentler arrival in Arbitration. */
+.screen .motion[data-cta-scene] {
+  container-type:inline-size;
+  --beat:60ms;
+  --settle:530ms;
+  --lift:12px;
+}
+.closing {--arrive:cubic-bezier(.16,1,.3,1)}
+.closing .motion {--beat:60ms;--settle:530ms;--lift:12px;container-type:inline-size}
+.screen .motion:is(.firm,.mis,.fam),.screen .motion.arb {--beat:70ms;--settle:630ms}
+:is(.screen,.closing) .motion .lineMask {
+  display:block;
+  overflow:hidden;
+  padding:.08em .09em .19em;
+  margin:-.08em -.09em -.19em;
+}
+.lineMask > span {display:block}
+.screen .motion:is(.prop,.corp,.fam,.hero) .title {font-size:min(10cqi, 3rem)}
+.screen .motion.arb .title {font-size:min(10.6cqi, 3rem)}
+.screen .motion:is(.firm,.mis) .title {font-size:min(9.1cqi,2.8rem)}
+.screen .motion:is(.bank,.mid,.court) .title {font-size:min(12cqi, 3rem)}
+.screen .motion .title {line-height:1.075;letter-spacing:-.047em}
+.screen .motion .kicker,.screen .motion .caption {color:#f2d8af}
+.screen .motion .sceneActions a {min-height:44px}
+@media(max-width:767px){
+  .screen .motion:is(.hero,.arb,.prop,.corp,.fam) .title {font-size:min(9.6cqi,2.3rem)}
+  .screen .motion:is(.bank,.mid,.court) .title {font-size:min(10.5cqi,2.3rem)}
+  .screen .motion:is(.firm,.mis) .title {font-size:min(9.1cqi,2.3rem)}
+  .screen .motion .kicker {font-size:clamp(.57rem,2.9cqi,.72rem)}
+  .screen .motion .sceneActions a {padding-inline:clamp(.55rem,3cqi,1rem)}
+}
+@media(max-height:540px){
+  .screen .motion[data-cta-scene] .title {font-size:min(9.7cqi,6.3vh,1.85rem);margin:.35rem 0 .55rem}
+  .screen .motion[data-cta-scene] li {padding:.22rem 0;font-size:.77rem}
+  .screen .motion .sceneActions {margin-top:.55rem}
+}
+@media(prefers-reduced-motion:no-preference){
+  /* Finish every entrance even when scrolling stops at the chapter boundary. */
+  .screen .motion[data-cta-scene] {
+    transition:opacity .16s ease-out,visibility 0s .16s;
+  }
+  .screen:is([data-phase=travel],[data-phase=film]) .motion[aria-hidden=false] {
+    transition:opacity .18s ease-out,visibility 0s;
+  }
+  .motion .lineMask > span {--delay:calc(55ms + var(--row) * var(--beat))}
+  .motion li {--delay:calc(190ms + (var(--i) - 8) * var(--beat))}
+  .motion .sceneActions {--delay:350ms}
+  .closing .motion li {--i:8}
+  .closing .motion li:nth-child(2) {--i:9}
+  .closing .motion li:nth-child(3) {--i:10}
+  .closing .motion [data-detail] {--delay:185ms}
+  .closing .motion [data-detail]:last-child {--delay:405ms}
+  .closing .motion [data-actions] {--delay:335ms}
+  .motion.mid .sceneActions {--delay:245ms}
+  .motion.hero .sceneActions {--delay:310ms}
+  :is(.screen,.closing) .motion:not([data-continuation]) :is(.kicker,.caption,.motion > span:first-child,.lineMask > span,li,.sceneActions,[data-actions],[data-detail]) {
+    opacity:0;
+    transform:translate3d(0,var(--lift),0);
+    transition:opacity .14s ease-out,transform .19s ease-in;
+  }
+  :is(.screen,.closing) .motion:not([data-continuation]) .lineMask > span {--lift:94%}
+  :is(.screen,.closing) .motion:not([data-continuation]) :is(.kicker,.caption,.motion > span:first-child) {--lift:5px}
+  :is(.screen,.closing):is([data-phase=travel],[data-phase=film]) .motion[aria-hidden=false] :is(.kicker,.caption,.motion > span:first-child,.lineMask > span,li,.sceneActions,[data-actions],[data-detail]) {
+    opacity:1;
+    transform:translate3d(0,0,0);
+    transition:transform var(--settle) var(--arrive) var(--delay,0ms),opacity .36s ease-out var(--delay,0ms);
+  }
+  :is(.screen,.closing) .motion:not([data-continuation]) li::before {
+    transform:scaleX(0);
+    transition:transform .17s ease-in;
+  }
+  :is(.screen,.closing) .motion[aria-hidden=false] li::before {
+    transform:scaleX(1);
+    transition:transform .65s var(--arrive) var(--delay);
+  }
+  .screen .motion:is(.arb,.bank,.firm,.mis) li::before {transform-origin:100% 50%}
+  :is(.screen,.closing) .motion :is(.sceneActions,[data-actions]):focus-within {opacity:1!important;transition:none!important;transform:none!important}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .motion :is(.sceneActions,[data-actions]) > :is(a,button) {isolation:isolate;overflow:hidden}
+  .motion :is(.sceneActions,[data-actions]) > :is(a,button)::before {
+    content:"";position:absolute;inset:0;z-index:-1;
+    transform:translateY(101%);background:#ffefd8;
+    transition:transform .42s var(--arrive);
+  }
+  .motion :is(.sceneActions,[data-actions]) > :is(a,button):hover::before {transform:translateY(0)}
+  .motion :is(.sceneActions,[data-actions]) > :is(a,button):hover {color:#211608;transform:translateY(-2px)}
+}
+/* Short phones need both actions on the same row, clear of the header. */
+@media(orientation:landscape) and (max-height:540px){
+  .screen .motion[data-cta-scene] {
+    top:max(4.5rem,19svh);bottom:auto;left:4vw;right:auto;width:min(42vw,26rem);
+  }
+  .screen .motion:is(.arb,.bank,.firm,.mis)[data-cta-scene] {left:auto;right:4vw}
+  .screen .motion .sceneActions {flex-wrap:nowrap;gap:.38rem}
+  .screen .motion .sceneActions a {font-size:.75rem;line-height:1.15;padding:.25rem .65rem;min-width:0}
+  .screen .motion .kicker {font-size:.62rem}
+  .screen .motion .title {max-width:100%}
+  .screen .motion[data-cta-scene] li {line-height:1.25}
+}
+@media(orientation:landscape) and (max-height:370px){
+  .screen .motion[data-cta-scene] {top:4.25rem}
+  .screen .motion[data-cta-scene] li {padding:.15rem 0;font-size:.72rem}
+  .screen .motion[data-cta-scene] .title {margin:.25rem 0 .35rem;font-size:min(9cqi,5.85vh)}
+  .screen .motion .sceneActions {margin-top:.4rem}
+}

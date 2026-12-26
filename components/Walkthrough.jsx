@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import styles from './Walkthrough.module.css';
+import TitleLines, { missionLines } from './TitleLines';
 import { DIS_TITLE, DIS_BODY, DIS_ACK } from './disclaimerText';
 import LandingNavigation, { cinematicHome } from './LandingNavigation';
 import { filmPlayback } from './filmPlayback';
@@ -86,10 +87,6 @@ function Gate({ onAgree, leaving }) {
   );
 }
 
-// Each word sits in its own mask and rises from just below its baseline, the way film titles are set.
-function Words({ text }) {
-  return text;
-}
 function Line({ children }) {
   return children;
 }
@@ -103,7 +100,7 @@ function SceneActions({ primary, secondary }) {
 function HeroCopy() {
   return <>
     <span className={styles.kicker}><Line cls={styles.w} i={0}>Lexora Advocates &amp; Consultants, Nagpur</Line></span>
-    <h1 className={styles.title}><Words text="Committed to protecting your rights with precision and dedication." cls={styles.w} from={1} /></h1>
+    <h1 className={styles.title}><TitleLines lines={["Committed to","protecting your","rights with precision","and dedication."]} /></h1>
     <SceneActions primary={["/practice-areas", "Explore practice areas"]} secondary={["/contact", "Speak with us"]} />
   </>;
 }
@@ -111,7 +108,7 @@ function HeroCopy() {
 function MidCopy() {
   return <>
     <p className={styles.caption}><Line cls={styles.mw} i={0}>Counsel in every room</Line></p>
-    <h2 className={styles.title}><Words text="From the first hearing to the final order." cls={styles.mw} from={1} /></h2>
+    <h2 className={styles.title}><TitleLines lines={["From the first","hearing to the","final order."]} /></h2>
     <SceneActions primary={["/practice-areas", "View practice areas"]} />
   </>;
 }
@@ -119,7 +116,7 @@ function MidCopy() {
 function CourtCopy() {
   return <>
     <p className={styles.caption}><Line cls={styles.cw} i={0}>Litigation</Line></p>
-    <h2 className={styles.title}><Words text="Prepared for the hearing long before it." cls={styles.cw} from={1} /></h2>
+    <h2 className={styles.title}><TitleLines lines={["Prepared for","the hearing","long before it."]} /></h2>
     <ul>
       <li style={{ '--i': 8 }}><Line cls={styles.cw} i={8} block>Civil, commercial and criminal litigation</Line></li>
       <li style={{ '--i': 9 }}><Line cls={styles.cw} i={9} block>Bombay High Court, Nagpur Bench, district courts and tribunals</Line></li>
@@ -132,7 +129,7 @@ function CourtCopy() {
 function ArbCopy() {
   return <>
     <p className={styles.caption}><Line cls={styles.cw} i={0}>Arbitration</Line></p>
-    <h2 className={styles.title}><Words text="Not every matter needs a courtroom." cls={styles.cw} from={1} /></h2>
+    <h2 className={styles.title}><TitleLines lines={["Not every matter","needs a courtroom."]} /></h2>
     <ul>
       <li style={{ '--i': 8 }}><Line cls={styles.cw} i={8} block>Settlement and conciliation</Line></li>
       <li style={{ '--i': 9 }}><Line cls={styles.cw} i={9} block>Enforcement and challenge of awards</Line></li>
@@ -144,7 +141,7 @@ function ArbCopy() {
 function BankCopy() {
   return <>
     <p className={styles.caption}><Line cls={styles.cw} i={0}>Banking, finance and recovery</Line></p>
-    <h2 className={styles.title}><Words text="From sanction to recovery, in good order." cls={styles.cw} from={1} /></h2>
+    <h2 className={styles.title}><TitleLines lines={["From sanction","to recovery,","in good order."]} /></h2>
     <ul>
       <li style={{ '--i': 8 }}><Line cls={styles.cw} i={8} block>Security and loan documents</Line></li>
       <li style={{ '--i': 9 }}><Line cls={styles.cw} i={9} block>SARFAESI, DRT and DRAT proceedings</Line></li>
@@ -157,7 +154,7 @@ function BankCopy() {
 function CorpCopy() {
   return <>
     <p className={styles.caption}><Line cls={styles.cw} i={0}>Corporate and MSME advisory</Line></p>
-    <h2 className={styles.title}><Words text="Contracts that hold." cls={styles.cw} from={1} /></h2>
+    <h2 className={styles.title}><TitleLines lines={["Contracts that hold."]} /></h2>
     <ul>
       <li style={{ '--i': 8 }}><Line cls={styles.cw} i={8} block>Drafting and vetting</Line></li>
       <li style={{ '--i': 9 }}><Line cls={styles.cw} i={9} block>Labour advisory, compliance and risk assessment</Line></li>
@@ -170,7 +167,7 @@ function CorpCopy() {
 function FamCopy() {
   return <>
     <p className={styles.caption}><Line cls={styles.cw} i={0}>Family law</Line></p>
-    <h2 className={styles.title}><Words text="Handled with care." cls={styles.cw} from={1} /></h2>
+    <h2 className={styles.title}><TitleLines lines={["Handled with care."]} /></h2>
     <ul>
       <li style={{ '--i': 8 }}><Line cls={styles.cw} i={8} block>Family law and matrimonial disputes</Line></li>
     </ul>
@@ -181,7 +178,7 @@ function FamCopy() {
 function FirmCopy() {
   return <>
     <p className={styles.caption}><Line cls={styles.cw} i={0}>The firm</Line></p>
-    <h2 className={styles.title}><Words text="Every opinion we write must stand the test of law if challenged tomorrow." cls={styles.cw} from={1} step={.45} /></h2>
+    <h2 className={styles.title}><TitleLines lines={["Every opinion we","write must stand","the test of law if","challenged tomorrow."]} /></h2>
     <ul>
       <li style={{ '--i': 9 }}><Line cls={styles.cw} i={9} block>Senior partner involvement in all critical matters</Line></li>
       <li style={{ '--i': 10 }}><Line cls={styles.cw} i={10} block>Advice rooted in practical litigation experience</Line></li>
@@ -193,7 +190,7 @@ function FirmCopy() {
 function MisCopy() {
   return <>
     <p className={styles.caption}><Line cls={styles.cw} i={0}>Mission and vision</Line></p>
-    <h2 className={styles.title}><Words text="At Lexora, the law is not treated as theory; it is applied as a solution." cls={styles.cw} from={1} step={.45} /></h2>
+    <h2 className={styles.title}><TitleLines lines={missionLines} /></h2>
     <ul>
       <li style={{ '--i': 9 }}><Line cls={styles.cw} i={9} block>Compliance, clear communication and time-bound delivery</Line></li>
       <li style={{ '--i': 10 }}><Line cls={styles.cw} i={10} block>Litigation-backed, practically enforceable advice</Line></li>
@@ -205,7 +202,7 @@ function MisCopy() {
 function PropCopy() {
   return <>
     <p className={styles.caption}><Line cls={styles.cw} i={0}>Property</Line></p>
-    <h2 className={styles.title}><Words text="Ownership, checked before it matters." cls={styles.cw} from={1} /></h2>
+    <h2 className={styles.title}><TitleLines lines={["Ownership, checked","before it matters."]} /></h2>
     <ul>
       <li style={{ '--i': 8 }}><Line cls={styles.cw} i={8} block>Title verification and legal search reports</Line></li>
       <li style={{ '--i': 9 }}><Line cls={styles.cw} i={9} block>Conveyancing and documentation</Line></li>
@@ -320,7 +317,7 @@ export default function Walkthrough() {
     if (!context) { setReady(true); return; }
 
     let current = 0, target = 0, work = 0, lastTick = 0, displayed = 0;
-    let trackTop = 0, trackSpan = 1, readyOnce = false;
+    let stageWidth = 0, trackTop = 0, trackSpan = 1, readyOnce = false;
     const LAST = SOURCE_LAST;
     const write = (name, value) => stage.style.setProperty(name, value);
     const flag = (name, value) => { if (stage.dataset[name] !== value) stage.dataset[name] = value; };
@@ -354,7 +351,8 @@ export default function Walkthrough() {
     }
     function measure() {
       const ratio = Math.min(devicePixelRatio || 1, 2);
-      const width = Math.round(surface.clientWidth * ratio);
+      stageWidth = surface.clientWidth;
+      const width = Math.round(stageWidth * ratio);
       const height = Math.round(surface.clientHeight * ratio);
       const changed = width !== surface.width || height !== surface.height;
       if (changed) {
@@ -393,19 +391,19 @@ export default function Walkthrough() {
         const to = points[i + 1]?.[1] ?? LAST + 24;
         const enter = i === 0 ? 1 : smooth(from - 12, from + 12, presented);
         const leave = i === points.length - 1 ? 1 : 1 - smooth(to - 12, to + 12, presented);
-        // Keep one readable block through a scene handoff. The new block arrives on its own anchor.
-        let opacity = i === activeIndex ? Math.max(.58, enter * leave) : 0;
-        let copyShift = (1 - enter) * 14 - (1 - leave) * 14;
+        let opacity = i === activeIndex ? 1 : 0;
+        const progress = (presented - from) / (to - from);
+        let copyShift = -smooth(0, 1, progress) * (stageWidth < 768 ? 6 : 16);
         // Allow the Firm copy to leave with the door, then reveal Mission as the rotunda comes into view.
         if (presented >= 1312 && presented <= 1341) {
           if (name === 'firm') {
             opacity = 1 - smooth(1312, 1325, presented);
-            copyShift = -14 * (1 - opacity);
+            copyShift -= 12 * (1 - opacity);
           } else if (name === 'mis') {
             opacity = smooth(1327, 1341, presented);
-            copyShift = 14 * (1 - opacity);
           }
         }
+        if (name === 'mis') copyShift = 10 * (1 - opacity);
         write('--' + name, enter.toFixed(3));
         write('--' + name + '-out', leave.toFixed(3));
         flag(name, opacity > .015 ? 'on' : 'off');
@@ -413,8 +411,9 @@ export default function Walkthrough() {
         if (article && (opacity || article.getAttribute('aria-hidden') !== 'true')) {
           article.style.setProperty('--copy-v', opacity.toFixed(3));
           article.style.setProperty('--copy-shift', copyShift.toFixed(2) + 'px');
-          article.inert = opacity <= .58;
-          article.setAttribute('aria-hidden', opacity <= .015 ? 'true' : 'false');
+          if (article.inert !== (opacity <= .58)) article.inert = opacity <= .58;
+          const hidden = opacity <= .015 ? 'true' : 'false';
+          if (article.getAttribute('aria-hidden') !== hidden) article.setAttribute('aria-hidden', hidden);
         }
       }
       write('--cta-frame', '1');
@@ -496,16 +495,16 @@ export default function Walkthrough() {
                 <LandingNavigation active={cinematicHome} />
                 <a className={styles.pill} href="/contact">Speak with us</a>
               </header>
-              <article className={styles.hero} data-cta-scene="hero"><HeroCopy /></article>
-              <article className={styles.mid} data-cta-scene="mid"><MidCopy /></article>
-              <article className={styles.court} data-cta-scene="court"><CourtCopy /></article>
-              <article className={styles.arb} data-cta-scene="arb"><ArbCopy /></article>
-              <article className={styles.prop} data-cta-scene="prop"><PropCopy /></article>
-              <article className={styles.bank} data-cta-scene="bank"><BankCopy /></article>
-              <article className={styles.corp} data-cta-scene="corp"><CorpCopy /></article>
-              <article className={styles.fam} data-cta-scene="fam"><FamCopy /></article>
-              <article className={styles.firm} data-cta-scene="firm"><FirmCopy /></article>
-              <article className={styles.mis} data-cta-scene="mis"><MisCopy /></article>
+              <article className={styles.hero + ' ' + styles.motion} data-cta-scene="hero"><HeroCopy /></article>
+              <article className={styles.mid + ' ' + styles.motion} data-cta-scene="mid"><MidCopy /></article>
+              <article className={styles.court + ' ' + styles.motion} data-cta-scene="court"><CourtCopy /></article>
+              <article className={styles.arb + ' ' + styles.motion} data-cta-scene="arb"><ArbCopy /></article>
+              <article className={styles.prop + ' ' + styles.motion} data-cta-scene="prop"><PropCopy /></article>
+              <article className={styles.bank + ' ' + styles.motion} data-cta-scene="bank"><BankCopy /></article>
+              <article className={styles.corp + ' ' + styles.motion} data-cta-scene="corp"><CorpCopy /></article>
+              <article className={styles.fam + ' ' + styles.motion} data-cta-scene="fam"><FamCopy /></article>
+              <article className={styles.firm + ' ' + styles.motion} data-cta-scene="firm"><FirmCopy /></article>
+              <article className={styles.mis + ' ' + styles.motion} data-cta-scene="mis"><MisCopy /></article>
               <div className={styles.loading} data-ready={ready && held} data-loaded={ready} data-landed={landed} aria-hidden="true">
                 <i className={styles.veil} />
                 <i className={styles.aura} />

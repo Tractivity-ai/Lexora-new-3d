@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import styles from './FinalScene.module.css';
+import motion from './Walkthrough.module.css';
+import TitleLines, { missionLines } from './TitleLines';
 import LandingNavigation, { cinematicHome } from './LandingNavigation';
 import { filmPlayback } from './filmPlayback';
 
@@ -147,8 +149,16 @@ export default function FinalScene() {
 
     const back = root.querySelector('[data-back]');
     const cta = root.querySelector('[data-cta]');
+    const contact = cta.firstElementChild;
     const head = root.querySelector('[data-head]');
     const copies = [...root.querySelectorAll('[data-copy]')].map((el) => ({ el, w: el.dataset.copy.split(',').map(Number) }));
+
+    // The Mission copy is already visible at the shared frame. Do not replay it here.
+    function reveal(el, visible, progress) {
+      const hidden = visible ? 'false' : 'true';
+      if (el.getAttribute('aria-hidden') !== hidden) el.setAttribute('aria-hidden', hidden);
+      if (visible) el.style.setProperty('--drift', (-smooth(0, 1, progress) * (vw < 768 ? 6 : 16)).toFixed(2) + 'px');
+    }
 
     const measure = () => {
       vw = root.clientWidth; vh = root.clientHeight;
@@ -220,11 +230,13 @@ export default function FinalScene() {
         el.style.setProperty('--v', v.toFixed(3));
         el.style.visibility = v < .002 || target < 0 ? 'hidden' : 'visible';
         el.style.pointerEvents = v > .6 ? 'auto' : 'none';
-        el.inert = v <= .58;
+        if (el.inert !== (v <= .58)) el.inert = v <= .58;
+        if (index !== 0) reveal(el, target >= 0 && v > .002, (copyU - w[0]) / (w[3] - w[0]));
       }
       const c = active === 3 ? (paused ? 1 : Math.max(.78,smooth(560,610,copyU))) : 0;
       cta.style.setProperty('--c', c.toFixed(3));
-      cta.inert = c <= .58;
+      if (cta.inert !== (c <= .58)) cta.inert = c <= .58;
+      reveal(contact, target >= 0 && c > .002, (copyU - 585) / (END_U - 585));
       cta.style.visibility = c < .002 || target < 0 ? 'hidden' : 'visible';
 
       if (target >= 0 && Math.abs(goal - current) > .02) raf = requestAnimationFrame(tick); else lastNow = 0;
@@ -247,17 +259,17 @@ export default function FinalScene() {
 
   const wa = 'https://wa.me/91' + CONTACT.phone;
   const ctaBody = (
-    <div className={styles.ctaInner}>
+    <div className={styles.ctaInner + ' ' + motion.motion}>
       <span className={styles.kicker}>Contact</span>
-      <h2 className={styles.title}>Contact Lexora.</h2>
-      <p className={styles.lead}>Tell us what you are facing. We will tell you where you stand.</p>
-      <div className={styles.actions}>
+      <h2 className={styles.title}><TitleLines lines={['Contact Lexora.']} /></h2>
+      <p className={styles.lead} data-detail="">Tell us what you are facing. We will tell you where you stand.</p>
+      <div className={styles.actions} data-actions="">
         <a className={styles.primary} href="/contact">Contact Lexora</a>
         <button type="button" className={styles.secondary} onClick={() => setOpen(true)}>Book a consultation</button>
         <a className={styles.secondary} href={wa} target="_blank" rel="noreferrer">WhatsApp</a>
         <a className={styles.secondary} href={'tel:+91' + CONTACT.phone}>Call {CONTACT.phoneShown}</a>
       </div>
-      <p className={styles.address}>{CONTACT.address}</p>
+      <p className={styles.address} data-detail="">{CONTACT.address}</p>
     </div>
   );
 
@@ -285,7 +297,7 @@ export default function FinalScene() {
   return (
     <>
       <section ref={section} className={styles.section} aria-label="The partners, insights and contact">
-        <div ref={stage} className={styles.stage}>
+        <div ref={stage} className={styles.stage + ' ' + motion.closing} data-phase="film">
           <div data-back className={styles.back} aria-hidden="true" />
           <canvas ref={cv} className={styles.cv} aria-hidden="true" />
           <div className={styles.shade} aria-hidden="true" />
@@ -294,23 +306,23 @@ export default function FinalScene() {
             <a href={cinematicHome} aria-label="Lexora home"><img className={styles.headLogo} src="/media/logo.png" alt="Lexora Advocates & Consultants" /></a>
             <LandingNavigation active={cinematicHome} /><a className={styles.pill} href="/contact">Speak with us</a>
           </header>
-          <article data-copy="-20,-5,110,145" className={`${styles.copy} ${styles.missCopy}`}>
+          <article data-copy="-20,-5,110,145" data-continuation="" className={`${styles.copy} ${styles.missCopy} ${motion.motion}`}>
             <span className={styles.kicker}>Mission and vision</span>
-            <h2 className={styles.title}>At Lexora, the law is not treated as theory; it is applied as a solution.</h2>
+            <h2 className={styles.title}><TitleLines lines={missionLines} /></h2>
             <ul className={styles.list}><li>Compliance, clear communication and time-bound delivery</li><li>Litigation-backed, practically enforceable advice</li></ul>
-            <div className={styles.actions}><a className={styles.primary} href="/firm#firm-approach">Discover our approach</a></div>
+            <div className={styles.actions} data-actions=""><a className={styles.primary} href="/firm#firm-approach">Discover our approach</a></div>
           </article>
-          <article data-copy="110,145,300,335" className={`${styles.copy} ${styles.copyTop}`}>
+          <article data-copy="110,145,300,335" className={`${styles.copy} ${styles.copyTop} ${motion.motion}`}>
             <span className={styles.kicker}>The partners</span>
-            <h2 className={styles.title}>The people you will deal with.</h2>
+            <h2 className={styles.title}><TitleLines lines={['The people you','will deal with.']} /></h2>
             <ul className={styles.list}>{PARTNERS.map(([n, r, slug]) => <li key={n}><a href={"/team#" + slug}>{n}</a><i>{r}</i></li>)}</ul>
-            <div className={styles.actions}><a className={styles.primary} href="/team">Meet our partners</a></div>
+            <div className={styles.actions} data-actions=""><a className={styles.primary} href="/team">Meet our partners</a></div>
           </article>
-          <article data-copy="300,335,560,610" className={styles.copy}>
+          <article data-copy="300,335,560,610" className={styles.copy + ' ' + motion.motion}>
             <span className={styles.kicker}>Insights</span>
-            <h2 className={styles.title}>Plain answers to real questions.</h2>
+            <h2 className={styles.title}><TitleLines lines={['Plain answers to','real questions.']} /></h2>
             <ul className={styles.list}>{INSIGHTS.map(([t, href]) => <li key={t}><a href={href}>{t}</a></li>)}</ul>
-            <div className={styles.actions}><a className={styles.primary} href="/blogs">Read our blogs</a></div>
+            <div className={styles.actions} data-actions=""><a className={styles.primary} href="/blogs">Read our blogs</a></div>
           </article>
           <div data-cta className={styles.cta}>{ctaBody}</div>
         </div>
