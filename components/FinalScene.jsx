@@ -10,7 +10,7 @@ import { filmPlayback } from './filmPlayback';
   The last scene: one unbroken camera shot. The lady dissolves while the seated statue builds, the partners' plates rise,
   sink as the lectern rises, the camera turns to the door, reads Contact Lexora and the doors open. The footage is five
   clips chained from each other's real last frame and scrubbed by scroll on one canvas, with no fades between them.
-  u is scroll position inside this section in svh; u = 0 is the lady frame the Walkthrough ends on.
+  u maps the measured scroll span onto the original cue timeline; u = 0 is the lady frame the Walkthrough ends on.
 */
 
 
@@ -23,8 +23,8 @@ const CONTACT = {
 const FORM_ENDPOINT = '/api/enquiry';
 
 const SEQ = { n: 469, w: 1920, h: 1080 };
-// Scroll (svh) to frame. Slow where the words must be read (plates, open ledger), quicker on the pure camera moves.
-const PACE = [[0,0],[35,15],[52,29],[68,40],[122,62],[230,106],[317,148],[440,210],[585,331],[660,393],[760,468],[800,468]];
+// Cue position to frame. Slow where the words must be read (plates, open ledger), quicker on the pure camera moves.
+const PACE = [[0,0],[35,15],[52,29],[68,40],[122,62],[230,106],[317,148],[440,210],[585,331],[660,393],[800,468]];
 const END_U = 800;
 
 const PARTNERS = [['Adv. Shahid Raza', 'Senior Partner', 'shahid'], ['Adv. Shreyash Kumbhalkar', 'Founding Partner', 'shreyash'], ['Adv. Adesh Thakur', 'Founding Partner', 'adesh']];
@@ -125,7 +125,7 @@ export default function FinalScene() {
     const root = stage.current, sec = section.current, canvas = cv.current;
     if (!root || !sec || !canvas) return undefined;
 
-    let shown = -1, vw = 0, vh = 0, top0 = 0;
+    let span = 1, shown = -1, vw = 0, vh = 0, top0 = 0;
     let player;
     const pump = () => {
       if (target < -980 || player) return;
@@ -163,6 +163,7 @@ export default function FinalScene() {
     const measure = () => {
       vw = root.clientWidth; vh = root.clientHeight;
       const dpr = Math.min(vw < 768 ? 2 : 1.5, window.devicePixelRatio || 1);
+      span = Math.max(1, sec.offsetHeight - vh);
       top0 = sec.getBoundingClientRect().top + window.scrollY;
       if (canvas.width === Math.round(vw*dpr) && canvas.height === Math.round(vh*dpr)) return;
       const old = document.createElement('canvas'); old.width = canvas.width; old.height = canvas.height;
@@ -178,7 +179,7 @@ export default function FinalScene() {
 
     let target = 0, current = 0, lastNow = 0, raf = 0;
     const onScroll = () => {
-      target = ((window.scrollY - top0) / vh) * 100;
+      target = ((window.scrollY - top0) / span) * END_U;
       root.style.visibility = target < 0 ? 'hidden' : 'visible';
       if (target < 0) {
         if (head.style.visibility === 'visible') {
@@ -198,7 +199,7 @@ export default function FinalScene() {
       const dt = Math.min(.05, (now - (lastNow || now - 16)) / 1000); lastNow = now;
       const goal = Math.min(END_U, Math.max(0, target));
       const d = goal - current;
-      current = Math.abs(d) < .02 ? goal : current + d * (1 - Math.exp(-dt * (goal < 160 ? 19 : 11)));
+      current = Math.abs(d) < .02 ? goal : current + d * (1 - Math.exp(-dt * 12.64));
       const u = current;
 
       back.style.opacity = '1';

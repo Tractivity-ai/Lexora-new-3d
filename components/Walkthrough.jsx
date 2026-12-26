@@ -319,7 +319,12 @@ export default function Walkthrough() {
     let current = 0, target = 0, work = 0, lastTick = 0, displayed = 0;
     let stageWidth = 0, trackTop = 0, trackSpan = 1, readyOnce = false;
     const LAST = SOURCE_LAST;
-    const write = (name, value) => stage.style.setProperty(name, value);
+    const values = new Map();
+    const write = (name, value) => {
+      if (values.get(name) === value) return;
+      values.set(name, value);
+      stage.style.setProperty(name, value);
+    };
     const flag = (name, value) => { if (stage.dataset[name] !== value) stage.dataset[name] = value; };
     const schedule = () => { if (!work) work = requestAnimationFrame(tick); };
     const release = () => {
@@ -370,7 +375,8 @@ export default function Walkthrough() {
       work = 0;
       const dt = Math.min(.05, (now - (lastTick || now - 16))/1000);
       lastTick = now;
-      current = Math.abs(target-current) < .00015 ? target : current + (target-current)*(1-Math.exp(-dt*14));
+      // V16 advances 19% of the remaining distance per 60 Hz tick.
+      current = Math.abs(target-current) < .00015 ? target : current + (target-current)*(1-Math.exp(-dt*12.64));
       const wanted = walkFrame(current);
       player.request(wanted);
       const presented = displayed;
@@ -437,7 +443,6 @@ export default function Walkthrough() {
   return (
     <div className="cine">
       <link rel="stylesheet" href="/cinematic/cinematic.css" />
-      <link rel="preload" as="fetch" crossOrigin="anonymous" media="(max-width: 767px) and (max-aspect-ratio: 2/3) and (prefers-reduced-motion: no-preference)" href="/cinematic/v21/portrait/walk00.mp4" fetchPriority="high" />
       {showGate && <Gate onAgree={agree} leaving={phase === 'leaving'} />}
       <main className={styles.page} inert={!ok}>
         {reduced ? (
