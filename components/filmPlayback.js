@@ -39,7 +39,8 @@ export function filmPlayback(clip, present, fail) {
     if (failed.has(active)) fail();
   }
   guide.onerror = noGuide;
-  fetch('/cinematic/v21/' + (clip === 'walk' ? 'fallback' : 'close') + '.mp4',
+  const buffer = clip === 'end' ? 'close' : quality === 'desktop' ? 'guide720' : 'fallback';
+  fetch('/cinematic/v21/' + buffer + '.mp4',
     {signal: controller.signal, priority: 'high'})
     .then(r => { if (!r.ok) throw Error(r.status); return r.blob(); })
     .then(blob => { if (!disposed) guide.src = URL.createObjectURL(blob); })
