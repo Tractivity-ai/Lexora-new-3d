@@ -202,10 +202,10 @@
 
 /* Immediate poster under the canvas avoids a black flash on session return and first decode. */
 .screen{background:#080706 linear-gradient(#0003,#0003)}
-.screen::before{content:"";position:absolute;inset:0;background:linear-gradient(#0003,#0003),url('/cinematic/v19-polish/desktop/0000.webp') center center / cover no-repeat;z-index:0;pointer-events:none}
+.screen::before{content:"";position:absolute;inset:0;background:linear-gradient(#0003,#0003),url('/cinematic/turnA/s0.webp') center center / cover no-repeat;z-index:0;pointer-events:none}
 .screen .film{opacity:var(--film-ready,0)}
-@media(max-width:767px) and (max-aspect-ratio:4/5){.screen::before{background-image:linear-gradient(#0003,#0003),url('/cinematic/v19-polish/mobile/0000.webp')}}
-@media(max-width:767px) and (min-aspect-ratio:4/5){.screen::before{background-image:linear-gradient(#0003,#0003),url('/cinematic/v19-polish/mobile/0000.webp')}}
+@media(max-width:767px) and (max-aspect-ratio:4/5){.screen::before{background-image:linear-gradient(#0003,#0003),url('/cinematic/turnA/s0.webp')}}
+@media(max-width:767px) and (min-aspect-ratio:4/5){.screen::before{background-image:linear-gradient(#0003,#0003),url('/cinematic/turnA/s0.webp')}}
 
 /* Premium Motion V1. All chapters share a rhythm, with a gentler arrival in Arbitration. */
 .screen .motion[data-cta-scene] {

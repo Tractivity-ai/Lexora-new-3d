@@ -1,11 +1,11 @@
-// Each walk file is a lossless remux of the approved AVC clips in display order.
+// The new opening joins the original walk at its frame 396 keyframe.
 // A single outstanding seek follows the latest request, even during rapid reversals.
 export function filmPlayback(clip, present, fail, portrait = false) {
   const walk = clip === 'walk';
   const quality = innerWidth < 768 || navigator.connection?.saveData ? 'mobile' : 'desktop';
-  const url = walk ? '/cinematic/v3play/' + (portrait ? 'portrait' : quality) + '.mp4'
+  const url = walk ? '/cinematic/turnA/' + (portrait ? 'portrait' : quality) + '.mp4'
     : '/cinematic/v22/' + quality + '/end.mp4';
-  const last = walk ? 1387 : 468;
+  const last = walk ? 1385 : 468;
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
@@ -53,9 +53,12 @@ export function filmPlayback(clip, present, fail, portrait = false) {
     timer = setTimeout(() => {
       timer = null;
       if (disposed || image || shown === wanted) return;
-      const frame = Math.round(wanted/3)*3;
+      const opening = walk && wanted < 394;
+      const offset = walk && !opening ? 2 : 0;
+      const original = Math.round((wanted + offset)/3)*3;
+      const frame = original - offset;
       if (frame === shown) return;
-      const updated = walk ? frame >= 810 && frame < 918 : frame >= 333 && frame <= 438;
+      const updated = walk ? original >= 810 && original < 918 : frame >= 333 && frame <= 438;
       const next = image = new Image();
       next.decoding = 'async';
       next.onload = () => {
@@ -74,7 +77,7 @@ export function filmPlayback(clip, present, fail, portrait = false) {
         if (!disposed && ++errors >= 3 && video.error) fail();
         else watch();
       };
-      next.src = '/cinematic/' + (updated ? 'v22' : 'v21') + '/rescue/' + clip + frame/3 + '.webp';
+      next.src = opening ? '/cinematic/turnA/r' + frame/3 + '.webp' : '/cinematic/' + (updated ? 'v22' : 'v21') + '/rescue/' + clip + original/3 + '.webp';
     }, shown < 0 ? 500 : 240);
   }
   function sync() {

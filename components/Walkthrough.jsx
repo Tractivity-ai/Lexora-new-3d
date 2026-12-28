@@ -8,9 +8,9 @@ import LandingNavigation, { cinematicHome } from './LandingNavigation';
 import { filmPlayback } from './filmPlayback';
 
 const SOURCE_LAST = 1387;
-const COURT_STILL = 240;
+const COURT_STILL = 210;
 const SHADE = .92;
-const sourceUrl = (set, index) => '/cinematic/' + (index === 868 ? 'v22' : 'v19-polish') + '/' + set + '/' + String(index).padStart(4, '0') + '.webp';
+const sourceUrl = (set, index) => index === 0 || index === COURT_STILL ? '/cinematic/turnA/s' + index + '.webp' : '/cinematic/' + (index === 868 ? 'v22' : 'v19-polish') + '/' + set + '/' + String(index).padStart(4, '0') + '.webp';
 
 // Portrait framing follows the traveller, including the turn into the Firm.
 const focus = [
@@ -30,7 +30,7 @@ function subjectX(frame) {
 
 // Give faster turns more scroll distance without stopping at chapter boundaries.
 function walkFrame(progress) {
-  const f = SOURCE_LAST * progress;
+  const f = (SOURCE_LAST - 2) * progress;
   const pace = (center, width) => {
     const x = (f-center)/width;
     return Math.abs(x) >= 1 ? 0 : width*x*(1-x*x)**3;
@@ -339,7 +339,7 @@ export default function Walkthrough() {
       const dw = sw * scale, dh = sh * scale;
       const tracking = 1 - smooth(.78, 1.55, w/h);
       // Portrait clips keep the full 1080 rows and only remove off-screen columns.
-      const subject = subjectX(frame);
+      const subject = frame < 394 ? .5 : subjectX(frame + 2);
       const center = sw === 768 && sh === 1080
         ? (subject*1920 - 2*Math.round((subject*1920 - 384)/2)) / sw
         : .5 + (subject-.5)*tracking;
@@ -380,14 +380,15 @@ export default function Walkthrough() {
       if (Math.abs(target-current) <= .00015) current = target;
       const wanted = walkFrame(current);
       player.request(wanted);
-      const presented = displayed;
+      // The original footage resumes at source frame 396 after 394 new frames.
+      const presented = displayed < 394 ? displayed : displayed + 2;
       flag("frame", String(presented + 1));
       flag("requestedFrame", String(wanted + 1));
       if (current !== target) schedule(); else lastTick = 0;
       if (presented === lastCopy) return;
       lastCopy = presented;
       const points = [
-        ['hero', 0], ['mid', 107], ['court', 204], ['arb', 413],
+        ['hero', 0], ['mid', 78], ['court', 145], ['arb', 413],
         ['prop', 545], ['bank', 685], ['corp', 811], ['fam', 1008],
         ['firm', 1136], ['mis', 1326],
       ];
