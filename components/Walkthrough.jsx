@@ -5,7 +5,7 @@ import styles from './Walkthrough.module.css';
 import TitleLines, { missionLines } from './TitleLines';
 import { DIS_TITLE, DIS_BODY, DIS_ACK } from './disclaimerText';
 import LandingNavigation, { cinematicHome } from './LandingNavigation';
-import { filmPlayback } from './filmPlayback';
+import { filmPlayback, WALK_JOIN, WALK_OFFSET, WALK_LAST } from './filmPlayback';
 
 const SOURCE_LAST = 1387;
 const COURT_STILL = 210;
@@ -30,14 +30,14 @@ function subjectX(frame) {
 
 // Give faster turns more scroll distance without stopping at chapter boundaries.
 function walkFrame(progress) {
-  const f = (SOURCE_LAST - 2) * progress;
+  const f = WALK_LAST * progress;
   const pace = (center, width) => {
     const x = (f-center)/width;
     return Math.abs(x) >= 1 ? 0 : width*x*(1-x*x)**3;
   };
-  return Math.round(f - .12*pace(75,70) + .07*pace(192,36) - .09*pace(329,54)
-    - .08*pace(537,44) - .08*pace(810,64) + .07*pace(1050,52)
-    - .10*pace(1120,56));
+  return Math.round(f - .12*pace(75,70) + .07*pace(192,36) - .09*pace(341,56)
+    - .08*pace(547,44) - .08*pace(820,64) + .07*pace(1060,52)
+    - .10*pace(1130,56));
 }
 
 // Intro timing, in ms, counted from "I agree".
@@ -339,7 +339,7 @@ export default function Walkthrough() {
       const dw = sw * scale, dh = sh * scale;
       const tracking = 1 - smooth(.78, 1.55, w/h);
       // Portrait clips keep the full 1080 rows and only remove off-screen columns.
-      const subject = frame < 394 ? .5 : subjectX(frame + 2);
+      const subject = frame < WALK_JOIN ? .5 : subjectX(frame - WALK_OFFSET);
       const center = sw === 768 && sh === 1080
         ? (subject*1920 - 2*Math.round((subject*1920 - 384)/2)) / sw
         : .5 + (subject-.5)*tracking;
@@ -380,8 +380,10 @@ export default function Walkthrough() {
       if (Math.abs(target-current) <= .00015) current = target;
       const wanted = walkFrame(current);
       player.request(wanted);
-      // The original footage resumes at source frame 396 after 394 new frames.
-      const presented = displayed < 394 ? displayed : displayed + 2;
+      // Keep chapter cues in the original timeline after the extended turn.
+      const presented = displayed <= 305 ? displayed : displayed < 377
+        ? 305 + Math.round((displayed - 305) * 62 / 72)
+        : displayed < WALK_JOIN ? displayed - 10 : displayed - WALK_OFFSET;
       flag("frame", String(presented + 1));
       flag("requestedFrame", String(wanted + 1));
       if (current !== target) schedule(); else lastTick = 0;
