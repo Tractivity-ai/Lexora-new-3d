@@ -236,6 +236,7 @@ export default function Walkthrough() {
   const section = useRef(null);
   const canvas = useRef(null);
   const screen = useRef(null);
+  const loadFilm = checked && phase !== 'gate';
   const ok = phase !== 'gate' && phase !== 'leaving';
 
   useEffect(() => {
@@ -307,9 +308,9 @@ export default function Walkthrough() {
     return () => clearTimeout(timer);
   }, [phase]);
 
-  // The film engine. It starts as soon as the page mounts, so the opening frames load while the disclaimer is being read.
+  // Start the film after acknowledgement, while the logo is animating.
   useEffect(() => {
-    if (!checked || reduced) return;
+    if (!loadFilm || reduced) return;
     const track = section.current;
     const surface = canvas.current;
     const stage = screen.current;
@@ -439,7 +440,7 @@ export default function Walkthrough() {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', measure);
     };
-  }, [checked, reduced, portrait]);
+  }, [loadFilm, reduced, portrait]);
 
   const showGate = checked && (phase === 'gate' || phase === 'leaving');
   const landed = phase === 'film';

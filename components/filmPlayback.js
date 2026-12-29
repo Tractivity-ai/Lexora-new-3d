@@ -1,7 +1,19 @@
+import { rangePlayer } from "./rangePlayer";
+
 // The longer courtroom turn puts source frame 396 at playback frame 404.
 export const WALK_JOIN = 404;
 export const WALK_OFFSET = WALK_JOIN - 396;
 export const WALK_LAST = 1387 + WALK_OFFSET;
+
+function rescueFrame(walk, wanted) {
+  const clip = walk ? 'walk' : 'end';
+  const opening = walk && wanted < WALK_JOIN;
+  const offset = walk && !opening ? -WALK_OFFSET : 0;
+  const original = Math.round((wanted + offset)/3)*3;
+  const frame = original - offset;
+  const updated = walk ? original >= 810 && original < 918 : frame >= 333 && frame <= 438;
+  return {frame, src: opening ? '/cinematic/turnA/r' + frame/3 + '.webp?v=bridge1' : '/cinematic/' + (updated ? 'v22' : 'v21') + '/rescue/' + clip + original/3 + '.webp'};
+}
 
 // A single outstanding seek follows the latest request, even during rapid reversals.
 export function filmPlayback(clip, present, fail, portrait = false) {
@@ -10,6 +22,20 @@ export function filmPlayback(clip, present, fail, portrait = false) {
   const url = walk ? '/cinematic/turnA/' + (portrait ? 'portrait' : quality) + '.mp4?v=bridge1'
     : '/cinematic/v22/' + quality + '/end.mp4';
   const last = walk ? WALK_LAST : 468;
+  const native = () => nativePlayer(url, walk, quality, last, present, fail);
+  if (!window.VideoDecoder || !window.EncodedVideoChunk) return native();
+  let player = rangePlayer(url, last, present, n => rescueFrame(walk, n), target => {
+    player = native();
+    player.request(target);
+  });
+  return {
+    request: n => player.request(n),
+    redraw: () => player.redraw(),
+    dispose: () => player.dispose(),
+  };
+}
+
+function nativePlayer(url, walk, quality, last, present, fail) {
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
@@ -57,12 +83,8 @@ export function filmPlayback(clip, present, fail, portrait = false) {
     timer = setTimeout(() => {
       timer = null;
       if (disposed || image || shown === wanted) return;
-      const opening = walk && wanted < WALK_JOIN;
-      const offset = walk && !opening ? -WALK_OFFSET : 0;
-      const original = Math.round((wanted + offset)/3)*3;
-      const frame = original - offset;
+      const {frame, src} = rescueFrame(walk, wanted);
       if (frame === shown) return;
-      const updated = walk ? original >= 810 && original < 918 : frame >= 333 && frame <= 438;
       const next = image = new Image();
       next.decoding = 'async';
       next.onload = () => {
@@ -81,7 +103,7 @@ export function filmPlayback(clip, present, fail, portrait = false) {
         if (!disposed && ++errors >= 3 && video.error) fail();
         else watch();
       };
-      next.src = opening ? '/cinematic/turnA/r' + frame/3 + '.webp?v=bridge1' : '/cinematic/' + (updated ? 'v22' : 'v21') + '/rescue/' + clip + original/3 + '.webp';
+      next.src = src;
     }, shown < 0 ? 500 : 240);
   }
   function sync() {

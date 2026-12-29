@@ -128,7 +128,7 @@ export default function FinalScene() {
     let span = 1, shown = -1, vw = 0, vh = 0, top0 = 0;
     let player;
     const pump = () => {
-      if (target < -980 || player) return;
+      if (target < -245 || player) return;
       player = filmPlayback('end', (movie, frame) => {
         shown = frame;
         root.dataset.frame = String(frame + 1);
@@ -187,13 +187,13 @@ export default function FinalScene() {
           for (const {el} of copies) el.style.visibility = 'hidden';
         }
         current = 0; pump();
-        if (target >= -980 && shown !== 0) wake();
+        if (target >= -245 && shown !== 0) wake();
         return;
       }
       pump();
       if (!raf) raf = requestAnimationFrame(tick);
     };
-    const wake = () => { if (!raf && target >= -980 && (target >= 0 || shown !== 0)) raf = requestAnimationFrame(tick); };
+    const wake = () => { if (!raf && target >= -245 && (target >= 0 || shown !== 0)) raf = requestAnimationFrame(tick); };
     function tick(now) {
       raf = 0;
       const dt = Math.min(.05, (now - (lastNow || now - 16)) / 1000); lastNow = now;

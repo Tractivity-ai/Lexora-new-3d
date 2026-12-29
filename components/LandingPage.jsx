@@ -37,9 +37,15 @@ export function postMetadata(article) {
 
 const Button = LandingButton;
 
+// Only the shipped plates have matching WebP copies. Preserve CMS image URLs.
+function imageSource(src) {
+  return typeof src === 'string' && /^\/cinematic\/plates\/(arbitration|banking|contact|corridor|family|firm|hero|insights|property|property_empty|rotunda)\.jpg$/.test(src)
+    ? src.replace('.jpg', '.webp') : src;
+}
+
 function Media({ src, alt = '', className = '', position, priority = false, reveal = false, scroll = false }) {
   return <div className={[styles.media, className].filter(Boolean).join(' ')} data-reveal={reveal ? 'image' : undefined} data-scroll-image={scroll || undefined}>
-    <img src={src} alt={alt} style={position ? { objectPosition: position } : undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async" />
+    <img src={imageSource(src)} alt={alt} style={position ? { objectPosition: position } : undefined} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async" />
   </div>;
 }
 
@@ -59,7 +65,7 @@ function Hero({ page }) {
 
 function SectionBackdrop({ src, placement = 'right' }) {
   return <div className={styles.sectionBackdrop} data-placement={placement} aria-hidden="true">
-    <img src={src} alt="" loading="lazy" decoding="async" />
+    <img src={imageSource(src)} alt="" loading="lazy" decoding="async" />
   </div>;
 }
 
