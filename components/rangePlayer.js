@@ -236,7 +236,13 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
         frames.get(n)?.close();
         frames.set(n,frame);
       }});
-      decoder.configure(decoderConfig(info));
+      const config = decoderConfig(info);
+      // Holding three large frame groups can exhaust hardware decoder surfaces.
+      // Keep the portrait and low-bandwidth tracks on the browser default.
+      if (url.includes('/scrub2/') && !url.endsWith('/tall.mp4')) {
+        config.hardwareAcceleration = 'prefer-software';
+      }
+      decoder.configure(config);
       index = info;
       pump();
     } catch { fail(); }

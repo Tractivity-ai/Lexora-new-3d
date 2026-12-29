@@ -24,7 +24,12 @@ export function filmPlayback(clip, present, fail, portrait = false) {
   const last = walk ? WALK_LAST : 468;
   const native = () => nativePlayer(url, walk, quality, last, present, fail);
   if (!window.VideoDecoder || !window.EncodedVideoChunk) return native();
-  const motion = '/cinematic/scrub1/' + (walk ? portrait ? 'tall' : 'wide' : 'end') + '.mp4';
+  // Use the smaller encode on constrained links. Both tracks share frame numbers.
+  const connection = navigator.connection;
+  const light = connection?.saveData || ['slow-2g','2g','3g'].includes(connection?.effectiveType)
+    || (connection?.downlink > 0 && connection.downlink < (portrait ? 5 : 8));
+  const track = walk ? portrait ? 'tall' : 'wide' : 'end';
+  const motion = '/cinematic/' + (light ? 'scrub1/' : 'scrub2/') + track + '.mp4';
   let player = rangePlayer(motion, last, present, n => rescueFrame(walk, n), target => {
     player = native();
     player.request(target);
