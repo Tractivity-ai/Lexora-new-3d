@@ -5,7 +5,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
   const limit = (navigator.deviceMemory <= 4 ? 10 : 20) * 1024 * 1024;
   let index, decoder, decoding = false, disposed = false, bytes = 0;
   let target = 0, direction = 1, shown = -1, moved = false, watchdog;
-  let timer, pendingImage, preview = false;
+  let timer, imageDeadline, pendingImage, preview = false;
   let detailIndex, detailFrame, detailTimer, detailRequest;
   let lighter, loadingLight, lightUntil = 0, lastMiss = -Infinity, configured;
   // Repeated misses on uncached ranges indicate the network can't keep up.
@@ -76,6 +76,17 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
       if (hd && hd.state !== 'closed') hd.close();
     }
   }
+  function dropStill() {
+    clearTimeout(imageDeadline);
+    if (!pendingImage) return;
+    pendingImage.onload = pendingImage.onerror = null;
+    pendingImage.removeAttribute('src');
+    pendingImage = null;
+  }
+  function resetWatchdog() {
+    clearTimeout(watchdog);
+    watchdog = null;
+  }
   // Keep a single still in flight when a swipe outruns the network.
   function rescueSeek() {
     timer = null;
@@ -86,7 +97,13 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     const image = pendingImage = new Image();
     image.decoding = 'async';
     image.fetchPriority = 'high';
+    // A stalled still must not block every subsequent seek.
+    imageDeadline = setTimeout(() => {
+      dropStill();
+      watch();
+    }, 500);
     image.onload = () => {
+      clearTimeout(imageDeadline);
       pendingImage = null;
       if (disposed) return;
       if (shown < 0 || (frame-shown)*(target-shown)>0 && Math.abs(target-frame)<Math.abs(target-shown)) {
@@ -96,7 +113,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
       }
       if (shown !== target && !timer) timer = setTimeout(rescueSeek, 40);
     };
-    image.onerror = () => { pendingImage = null; };
+    image.onerror = () => { dropStill(); watch(); };
     image.src = src;
   }
   const blockOf = group => Math.floor(group / 2);
@@ -106,7 +123,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     abort.abort();
     clearTimeout(watchdog);
     clearTimeout(timer);
-    if (pendingImage) pendingImage.onload = pendingImage.onerror = null;
+    dropStill();
     for (const ctrl of pending.values()) ctrl.abort();
     if (decoder && decoder.state !== 'closed') decoder.close();
     for (const f of frames.values()) f.close();
@@ -119,8 +136,15 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     fallback(target);
   }
   function watch() {
+    if (disposed) return;
+    if (shown === target && !preview) {
+      resetWatchdog();
+      dropStill();
+      return;
+    }
     if (shown !== target && !timer && !pendingImage && moved) timer = setTimeout(rescueSeek, 110);
-    if (!watchdog && (shown !== target || preview)) watchdog = setTimeout(fail, 6000);
+    // Time actual video progress, even if new scroll events keep arriving.
+    if (!watchdog) watchdog = setTimeout(fail, 6000);
   }
   function paint(force = false) {
     let best = shown;
@@ -136,8 +160,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
       timer = null;
       shown = best;
       present(detailFrame || frames.get(best), best);
-      clearTimeout(watchdog);
-      watchdog = null;
+      resetWatchdog();
     }
     if (shown === target && !preview && !detailFrame && !detailTimer) {
       const resting = target;
@@ -217,11 +240,17 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     // Buffer encoded bytes only. Don't grow the pool of decoded frames.
     const ahead = moved && !navigator.connection?.saveData ? 5 : 2;
     for (const [key, ctrl] of pending) {
-      const needsSlot = key !== id && !blocks.has(id) && !pending.has(id) && pending.size >= 3;
-      if (Math.abs(key-id) > ahead || needsSlot) {
+      // Drop speculative work behind a reversal before cancelling the next
+      // range in the new direction. Keep a one-block cushion for jitter.
+      if (Math.abs(key-id) > ahead || (key-id)*direction < -1) {
         pending.delete(key);
         ctrl.abort();
       }
+    }
+    if (!blocks.has(id) && !pending.has(id) && pending.size >= 3) {
+      const farthest = [...pending.keys()].sort((a,b) => Math.abs(b-id)-Math.abs(a-id))[0];
+      pending.get(farthest).abort();
+      pending.delete(farthest);
     }
     fetchBlock(id);
     if (moved || (blocks.has(id) && !navigator.connection?.saveData)) {
@@ -275,6 +304,8 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
         const n = Math.round(frame.timestamp*36/1e6);
         frames.get(n)?.close();
         frames.set(n,frame);
+        // Present the requested frame without waiting for the rest of its group.
+        if (n === target) paint();
       }});
       index = info;
       pump();
@@ -287,8 +318,6 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
       const next = Math.max(0,Math.min(last,Math.round(n)));
       if (next !== target) {
         cancelDetail();
-        clearTimeout(watchdog);
-        watchdog = null;
         direction = Math.sign(next-target);
         target = next;
         moved = true;
