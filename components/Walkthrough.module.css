@@ -80,12 +80,12 @@
 /* Loader: the logo is drawn in, holds while the opening frames arrive, then flies to the header corner. */
 .loading{position:absolute;inset:0;z-index:5;display:grid;place-items:center;overflow:hidden}
 .loading[data-landed=true]{visibility:hidden;pointer-events:none}
-.veil{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,#1d140c,#080605 72%);transition:opacity .68s ease}
+.veil{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,#1d140c,#080605 72%);transition:opacity .5s ease}
 .loading[data-ready=true] .veil{opacity:0}
 .aura{position:absolute;left:50%;top:50%;width:min(70vw,46rem);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(#f0b86a24,transparent 65%);opacity:0;transition:opacity .7s ease}
 .screen[data-phase=intro] .aura{opacity:1;animation:breathe 3.6s ease-in-out infinite}
-.loadLogo{position:relative;display:block;width:clamp(11rem,52vw,19rem);transform-origin:0 0;transition:transform .72s var(--fly);opacity:0;will-change:transform}
-.screen[data-phase=intro] .loadLogo,.screen[data-phase=travel] .loadLogo{opacity:1;animation:logoIn .72s var(--arrive) both}
+.loadLogo{position:relative;display:block;width:clamp(11rem,52vw,19rem);transform-origin:0 0;transition:transform .52s var(--fly);opacity:0;will-change:transform}
+.screen[data-phase=intro] .loadLogo,.screen[data-phase=travel] .loadLogo{opacity:1;animation:logoIn .46s var(--arrive) both}
 .loadLogo img{display:block;width:100%;height:auto}
 .logoBase{opacity:.6;transition:opacity .8s ease .2s}
 .loading[data-ready=true] .logoBase{opacity:1}
@@ -315,4 +315,4 @@
 }
 
 /* Load the poster only once the visitor has accepted. */
-.screen[data-phase=gate]::before{background-image:none}
+.screen[data-painted=yes]::before,.screen:is([data-phase=gate],[data-phase=leaving],[data-phase=intro])::before{background-image:none}

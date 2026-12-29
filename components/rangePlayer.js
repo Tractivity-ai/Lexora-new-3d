@@ -8,19 +8,21 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
   let timer, imageDeadline, pendingImage, preview = false;
   let detailIndex, detailFrame, detailTimer, detailRequest;
   let lighter, loadingLight, lightUntil = 0, lastMiss = -Infinity, configured;
+  const portrait = url.endsWith('/scrub2/tall.mp4');
+  let slowLink = false, lastMove = 0, stride = 0;
   // Repeated misses on uncached ranges indicate the network can't keep up.
   // Keep buffered HD frames for reversals and try HD again after recovery.
-  async function noteMiss() {
-    if (!index || !url.includes('/scrub2/') || blocks.has(blockOf(groupAt(target)))) return;
+  async function noteMiss(measured = false) {
+    if (!index || !url.includes('/scrub2/') || (!measured && blocks.has(blockOf(groupAt(target))))) return;
     const now = performance.now();
     const repeated = now - lastMiss < 2000;
     lastMiss = now;
-    if (!repeated && now >= lightUntil) return;
-    lightUntil = now + 8000;
+    if (!measured && !repeated && now >= lightUntil) return;
+    lightUntil = now + (slowLink ? 30000 : 8000);
     if (lighter || loadingLight) return;
     loadingLight = true;
     try {
-      const source = url.replace('/scrub2/', '/scrub1/');
+      const source = url.replace('/scrub2/', portrait ? '/compact1/' : '/scrub1/');
       const response = await fetch(source.replace('.mp4', '.index.json'), {signal:abort.signal});
       const info = await response.json();
       if (disposed || info.offsets.length !== last+2 || info.keys.length !== index.keys.length ||
@@ -30,6 +32,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
       // The original stream remains available if the optional index fails.
     } finally {
       loadingLight = false;
+      if (!disposed) pump();
     }
   }
   function decoderConfig(info) {
@@ -164,7 +167,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     }
     if (shown === target && !preview && !detailFrame && !detailTimer) {
       const resting = target;
-      detailTimer = setTimeout(() => refine(resting), 220);
+      detailTimer = setTimeout(() => refine(resting), slowLink ? 450 : 220);
     }
     watch();
   }
@@ -202,7 +205,14 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
       ctrl.abort();
       throw Error('Unsupported media range');
     }
+    const received = performance.now();
     const data = await response.arrayBuffer();
+    // Measure the first uncontended response body, excluding server latency.
+    if (portrait && source === url && start === index.offsets[0] && !ctrl.signal.aborted) {
+      const elapsed = performance.now() - received;
+      slowLink = elapsed > 0 && data.byteLength * 8 / elapsed < 6200;
+      if (slowLink) noteMiss(true);
+    }
     if (data.byteLength !== end-start) throw Error('Incomplete range');
     if (store && !ctrl.signal.aborted) store.put(key.href, new Response(data)).catch(() => {});
     return data;
@@ -238,7 +248,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     if (!index || disposed) return;
     const g = groupAt(target), id = blockOf(g);
     // Buffer encoded bytes only. Don't grow the pool of decoded frames.
-    const ahead = moved && !navigator.connection?.saveData ? 5 : 2;
+    const ahead = navigator.connection?.saveData ? 2 : moved ? (slowLink ? 7 : 5) : (slowLink ? 4 : 2);
     for (const [key, ctrl] of pending) {
       // Drop speculative work behind a reversal before cancelling the next
       // range in the new direction. Keep a one-block cushion for jitter.
@@ -253,37 +263,48 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
       pending.delete(farthest);
     }
     fetchBlock(id);
-    if (moved || (blocks.has(id) && !navigator.connection?.saveData)) {
+    if ((!loadingLight || !slowLink) && (moved || (blocks.has(id) && !navigator.connection?.saveData))) {
       for (let offset=1; offset<=ahead; offset++) {
         if (offset > 2 && (!blocks.has(id) || !blocks.has(id+direction))) break;
         fetchBlock(id+offset*direction);
       }
     }
     if (decoding) return;
+    // Shift the three-group window into the travel direction on fast swipes.
+    const fast = portrait && stride >= 3;
     for (const [n, frame] of frames) {
-      if (Math.abs(groupAt(n)-g) > 1) {
+      const distance = (groupAt(n)-g)*direction;
+      if (fast ? distance < 0 || distance > 2 : Math.abs(distance) > 1) {
         frame.close();
         frames.delete(n);
       }
     }
-    const group = [g,g+direction].find(k => k>=0 && k<index.keys.length &&
+    const queue = fast ? [g,g+direction,g+2*direction] : [g,g+direction];
+    const groups = queue.filter(k => k>=0 && k<index.keys.length &&
       blocks.has(blockOf(k)) && !frames.has(index.keys[k]));
-    if (group === undefined) return;
-    const {buffer,start,info} = blocks.get(blockOf(group));
+    if (!groups.length) return;
+    const group = groups[0];
+    const {info} = blocks.get(blockOf(group));
     decoding = true;
     try {
       // Switch only between independently decodable groups after flush.
       if (configured !== info) {
         const config = decoderConfig(info);
-        if (info === index && url.includes('/scrub2/') && !url.endsWith('/tall.mp4')) {
+        // Hardware surfaces can run out before the second group completes.
+        if (url.includes('/scrub2/')) {
           config.hardwareAcceleration = 'prefer-software';
         }
         decoder.configure(config);
         configured = info;
       }
-      for (let n=index.keys[group]; n<(index.keys[group+1] ?? last+1); n++) {
-        const data = new Uint8Array(buffer,info.offsets[n]-start,info.offsets[n+1]-info.offsets[n]);
-        decoder.decode(new EncodedVideoChunk({ type: n===index.keys[group]?'key':'delta', timestamp: Math.round(n*1e6/36), data }));
+      // Submit adjacent keyframe groups together to avoid repeated flush waits.
+      for (const k of groups) {
+        const block = blocks.get(blockOf(k));
+        if (block.info !== info || (!portrait && k !== group)) break;
+        for (let n=index.keys[k]; n<(index.keys[k+1] ?? last+1); n++) {
+          const data = new Uint8Array(block.buffer,info.offsets[n]-block.start,info.offsets[n+1]-info.offsets[n]);
+          decoder.decode(new EncodedVideoChunk({type:n===index.keys[k]?'key':'delta',timestamp:Math.round(n*1e6/36),data}));
+        }
       }
       await decoder.flush();
       if (disposed) return;
@@ -318,6 +339,10 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
       const next = Math.max(0,Math.min(last,Math.round(n)));
       if (next !== target) {
         cancelDetail();
+        const now = performance.now();
+        const delta = Math.abs(next-target);
+        stride = now-lastMove > 100 ? 0 : .65*stride + .35*Math.min(10,delta);
+        lastMove = now;
         direction = Math.sign(next-target);
         target = next;
         moved = true;

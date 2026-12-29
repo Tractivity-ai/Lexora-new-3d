@@ -212,3 +212,5 @@
 /* Keep the legal text readable on first paint. */
 .cine #gate:has(.gateTitle){animation:none}
 .cine #gate .gateTitle,.cine #gate .gateTitle + .gscroll{animation:none}
+.cine #gate[data-leaving]:has(.gateTitle){transition:opacity .34s ease}
+.cine #gate[data-leaving]:has(.gateTitle) .gbox{transition-duration:.32s}

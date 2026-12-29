@@ -7,6 +7,15 @@ import av,json,base64
 root=Path(__file__).resolve().parents[1] / 'public/cinematic'
 if __name__ == '__main__':
  import subprocess,sys
+ if '--compact' in sys.argv:
+  # Same portrait crop and 36 fps timeline, matched 12-frame keyframes.
+  out=root/'compact1'
+  out.mkdir(exist_ok=True)
+  subprocess.run(['ffmpeg','-v','error','-y','-i',str(root/'turnA/portrait.mp4'),'-an',
+   '-vf','scale=704:990:flags=lanczos,unsharp=5:5:0.32:3:3:0','-c:v','libx264',
+   '-threads','4','-preset','slower','-crf','19','-maxrate','1840k','-bufsize','920k',
+   '-g','12','-sc_threshold','0','-bf','0','-pix_fmt','yuv420p','-movflags','+faststart',
+   str(out/'tall.mp4')],check=True)
  if '--motion' in sys.argv:
   out=root/'scrub2'
   out.mkdir(exist_ok=True)
@@ -15,7 +24,7 @@ if __name__ == '__main__':
     '-vf',f'scale={w}:{h}:flags=lanczos,unsharp=5:5:0.32:3:3:0','-c:v','libx264','-threads','4','-preset','fast',
     '-crf','19','-maxrate',str(rate)+'k','-bufsize',str(rate//2)+'k','-g','12',
     '-sc_threshold','0','-bf','0','-pix_fmt','yuv420p','-movflags','+faststart',str(out/(name+'.mp4'))],check=True)
-for file in [*root.glob('scrub2/*.mp4'),*root.glob('turnA/*.mp4'),*root.glob('v22/*/end.mp4')]:
+for file in [*root.glob('compact1/*.mp4'),*root.glob('scrub2/*.mp4'),*root.glob('turnA/*.mp4'),*root.glob('v22/*/end.mp4')]:
  v=av.open(str(file));s=v.streams.video[0];q=[(p.pos,p.size,p.is_keyframe,p.pts) for p in v.demux(video=0) if p.size]
  keys=[i for i,p in enumerate(q) if p[2]]
  assert s.average_rate == 36 and keys[0] == 0

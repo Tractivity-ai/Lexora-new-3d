@@ -41,9 +41,9 @@ function walkFrame(progress) {
 }
 
 // Intro timing, in ms, counted from "I agree".
-const GATE_OUT = 650;
-const LOGO_HOLD = 760;
-const TRAVEL = 720;
+const GATE_OUT = 350;
+const LOGO_HOLD = 480;
+const TRAVEL = 520;
 
 // Film frames where one clip ends and the next begins (pair lo, lo+1): never blended.
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -304,7 +304,7 @@ export default function Walkthrough() {
   }, [phase, held, ready, reduced]);
   useEffect(() => {
     if (phase !== 'travel') return;
-    const timer = setTimeout(() => setPhase('film'), TRAVEL + 150);
+    const timer = setTimeout(() => setPhase('film'), TRAVEL + 50);
     return () => clearTimeout(timer);
   }, [phase]);
 
@@ -346,6 +346,7 @@ export default function Walkthrough() {
         : .5 + (subject-.5)*tracking;
       const x = Math.min(0, Math.max(w-dw, w/2 - dw*center));
       context.drawImage(movie, x, (h-dh)/2, dw, dh);
+      flag('painted','yes');
       write('--film-ready','1');
       release();
       schedule();
