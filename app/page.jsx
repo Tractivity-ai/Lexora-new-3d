@@ -1,6 +1,14 @@
 import BriefMotion from './brief-motion';
 import disclaimer from './disclaimer.json';
 
+export const metadata = {
+  openGraph: {
+    title: 'Lexora Advocates & Consultants in Nagpur',
+    description: 'Meet the partners and explore the practice areas of Lexora Advocates & Consultants in Ganeshpeth, Nagpur.',
+    url: '/', type: 'website', images: ['/media/firm-interior.webp'],
+  },
+};
+
 const partners = [
   { slug: 'shahid', name: 'Adv. Shahid Raza', surname: 'Raza', role: 'Senior Partner', quote: 'Every opinion is argued against first.' },
   { slug: 'shreyash', name: 'Adv. Shreyash Kumbhalkar', surname: 'Kumbhalkar', role: 'Founding Partner', quote: 'Advice built to hold when challenged.' },

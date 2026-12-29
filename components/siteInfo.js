@@ -1,4 +1,4 @@
-export const SITE_URL = 'https://lexora-consultant.vercel.app';
+export const SITE_URL = new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://lexora-new-3d.vercel.app').origin;
 export const firmContact = {
   name: 'Lexora Advocates & Consultants',
   phone: '+91 70665 93546',

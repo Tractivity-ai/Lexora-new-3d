@@ -120,7 +120,7 @@
 }
 @media(max-height:600px) and (min-width:768px){.copy,.missCopy{top:20%}.copy .title,.cta .title{font-size:clamp(1.65rem,4.7vh,2.5rem)}}
 
-.back{background:#080706 url("/cinematic/v19-polish/desktop/1387.webp") center center / cover no-repeat}
+.back[data-prime]{background:#080706 url("/cinematic/v19-polish/desktop/1387.webp") center center / cover no-repeat}
 
 .copy::before,.ctaInner::before{inset:-4rem -4.8rem;background:radial-gradient(ellipse closest-side at center,#110c08c9 0%,#110c08ad 47%,#110c0866 71%,transparent 100%)}
 @media(max-width:767px){.copy::before,.ctaInner::before{display:none}}
@@ -137,7 +137,7 @@
 .ctaInner .actions>a,.ctaInner .actions>button{min-width:0;white-space:normal;text-align:center}
 @media(min-width:768px){.cta{align-items:flex-end;padding-bottom:12vh}.ctaInner{width:min(33vw,29rem)}}
 @media(max-width:767px) and (orientation:portrait){.ctaInner .actions>a,.ctaInner .actions>button{padding:.5rem .75rem;font-size:.8rem}}
-@media(max-width:767px) and (orientation:portrait){.back{background-position:38% center}}
+@media(max-width:767px) and (orientation:portrait){.back[data-prime]{background-position:38% center}}
 
 
 /* Keep the Mission text and contrast treatment in the same place across both canvases. */

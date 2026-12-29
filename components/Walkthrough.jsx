@@ -70,8 +70,8 @@ function Gate({ onAgree, leaving }) {
   return (
     <div id="gate" ref={gate} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Disclaimer and user acknowledgement" data-leaving={leaving || undefined}>
       <div className="gbox">
-        <img className="glogo" src="/media/logo.png" alt="Lexora Advocates and Consultants" />
-        <h1>{DIS_TITLE}</h1>
+        <img className="glogo" width="960" height="200" src="/media/logo.png" alt="Lexora Advocates and Consultants" />
+        <h2 className="gateTitle">{DIS_TITLE}</h2>
         <div className="gscroll" tabIndex={0}>
           {DIS_BODY.map((r, i) => r[0] === 'h' ? <h3 key={i}>{r[1]}</h3> : <p key={i} className={r[0] === 'c' ? undefined : 'gn'}>{r[1]}</p>)}
         </div>
@@ -442,7 +442,7 @@ export default function Walkthrough() {
     };
   }, [loadFilm, reduced, portrait]);
 
-  const showGate = checked && (phase === 'gate' || phase === 'leaving');
+  const showGate = phase === 'gate' || phase === 'leaving';
   const landed = phase === 'film';
 
   return (
@@ -455,7 +455,7 @@ export default function Walkthrough() {
             <section className={styles.still} aria-label="Lexora introduction">
               <Still index={0} />
               <header className={styles.header}>
-                <a href={cinematicHome} aria-label="Lexora home"><img className={styles.headLogo} src="/media/logo.png" alt="Lexora Advocates & Consultants" /></a>
+                <a href={cinematicHome} aria-label="Lexora home"><img className={styles.headLogo} width="960" height="200" src="/media/logo.png" alt="Lexora Advocates & Consultants" /></a>
                 <LandingNavigation active={cinematicHome} />
                 <a className={styles.pill} href="/contact">Speak with us</a>
               </header>
@@ -501,7 +501,7 @@ export default function Walkthrough() {
               <div className={styles.glow} aria-hidden="true" />
               <div className={styles.grain} aria-hidden="true" />
               <header className={styles.header} inert={phase !== "travel" && phase !== "film"}>
-                <a href={cinematicHome} aria-label="Lexora home"><img ref={headLogo} className={styles.headLogo} data-landed={landed} src="/media/logo.png" alt="Lexora Advocates & Consultants" /></a>
+                <a href={cinematicHome} aria-label="Lexora home"><img ref={headLogo} className={styles.headLogo} data-landed={landed} width="960" height="200" src="/media/logo.png" alt="Lexora Advocates & Consultants" /></a>
                 <LandingNavigation active={cinematicHome} />
                 <a className={styles.pill} href="/contact">Speak with us</a>
               </header>
@@ -519,8 +519,8 @@ export default function Walkthrough() {
                 <i className={styles.veil} />
                 <i className={styles.aura} />
                 <span ref={loadLogo} className={styles.loadLogo}>
-                  <img className={styles.logoBase} src="/media/logo.png" alt="" />
-                  <img className={styles.logoShine} src="/media/logo.png" alt="" />
+                  <img className={styles.logoBase} width="960" height="200" src="/media/logo.png" alt="" />
+                  <img className={styles.logoShine} width="960" height="200" src="/media/logo.png" alt="" />
                 </span>
                 <i className={styles.bar} style={{ '--p': progress / 100 }} />
               </div>

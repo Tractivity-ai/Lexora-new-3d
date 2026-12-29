@@ -129,6 +129,7 @@ export default function FinalScene() {
     let player;
     const pump = () => {
       if (target < -245 || player) return;
+      back.dataset.prime = 'true';
       player = filmPlayback('end', (movie, frame) => {
         shown = frame;
         root.dataset.frame = String(frame + 1);
@@ -304,7 +305,7 @@ export default function FinalScene() {
           <div className={styles.shade} aria-hidden="true" />
           <div className={styles.grain} aria-hidden="true" />
           <header data-head className={styles.header}>
-            <a href={cinematicHome} aria-label="Lexora home"><img className={styles.headLogo} src="/media/logo.png" alt="Lexora Advocates & Consultants" /></a>
+            <a href={cinematicHome} aria-label="Lexora home"><img className={styles.headLogo} width="960" height="200" src="/media/logo.png" alt="Lexora Advocates & Consultants" /></a>
             <LandingNavigation active={cinematicHome} /><a className={styles.pill} href="/contact">Speak with us</a>
           </header>
           <article data-copy="-20,-5,110,145" data-continuation="" className={`${styles.copy} ${styles.missCopy} ${motion.motion}`}>

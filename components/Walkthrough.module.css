@@ -313,3 +313,6 @@
   .screen .motion[data-cta-scene] .title {margin:.25rem 0 .35rem;font-size:min(9cqi,5.85vh)}
   .screen .motion .sceneActions {margin-top:.4rem}
 }
+
+/* Load the poster only once the visitor has accepted. */
+.screen[data-phase=gate]::before{background-image:none}
