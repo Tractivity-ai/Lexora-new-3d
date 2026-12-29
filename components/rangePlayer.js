@@ -1,11 +1,56 @@
-// Read independent keyframe groups from the original AVC file, without transcoding.
-export function rangePlayer(url, last, present, rescue, fallback) {
+// Read independent keyframe groups from the motion track during scroll.
+export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
   const blocks = new Map(), pending = new Map(), frames = new Map();
   const abort = new AbortController();
   const limit = (navigator.deviceMemory <= 4 ? 10 : 20) * 1024 * 1024;
   let index, decoder, decoding = false, disposed = false, bytes = 0;
   let target = 0, direction = 1, shown = -1, moved = false, watchdog;
   let timer, pendingImage, preview = false;
+  let detailIndex, detailFrame, detailTimer, detailRequest;
+  function decoderConfig(info) {
+    const description = Uint8Array.from(atob(info.config), c => c.charCodeAt(0));
+    const codec = 'avc1.' + Array.from(description.slice(1,4), b => b.toString(16).padStart(2,'0')).join('');
+    return {codec,description,optimizeForLatency:true};
+  }
+  function cancelDetail() {
+    clearTimeout(detailTimer);
+    detailTimer = null;
+    detailRequest?.abort();
+    detailFrame?.close();
+    detailFrame = null;
+  }
+  // Decode only the keyframe through the exact resting frame on the master.
+  async function refine(n) {
+    const ctrl = detailRequest = new AbortController();
+    let hd;
+    try {
+      if (!detailIndex) {
+        const response = await fetch(detailUrl.replace('.mp4','.index.json'), {signal:ctrl.signal});
+        detailIndex = await response.json();
+      }
+      const info = detailIndex;
+      if (ctrl.signal.aborted || info.offsets.length !== last+2) return;
+      const first = info.keys[groupAt(n, info)];
+      const start = info.offsets[first];
+      const buffer = await readRange(start, info.offsets[n+1], ctrl, detailUrl, info);
+      if (ctrl.signal.aborted) return;
+      hd = new VideoDecoder({error:() => {}, output(frame) {
+        if (ctrl.signal.aborted || target !== n || frame.timestamp !== n) return frame.close();
+        detailFrame = frame;
+        present(frame,n);
+      }});
+      hd.configure(decoderConfig(info));
+      for (let i=first; i<=n; i++) {
+        const data = new Uint8Array(buffer,info.offsets[i]-start,info.offsets[i+1]-info.offsets[i]);
+        hd.decode(new EncodedVideoChunk({type:i===first?'key':'delta',timestamp:i,data}));
+      }
+      await hd.flush();
+    } catch {
+      // A failed or cancelled refinement leaves the motion frame intact.
+    } finally {
+      if (hd && hd.state !== 'closed') hd.close();
+    }
+  }
   // Keep a single still in flight when a swipe outruns the network.
   function rescueSeek() {
     timer = null;
@@ -31,6 +76,7 @@ export function rangePlayer(url, last, present, rescue, fallback) {
   const blockOf = group => Math.floor(group / 2);
   function close() {
     disposed = true;
+    cancelDetail();
     abort.abort();
     clearTimeout(watchdog);
     clearTimeout(timer);
@@ -63,17 +109,21 @@ export function rangePlayer(url, last, present, rescue, fallback) {
       clearTimeout(timer);
       timer = null;
       shown = best;
-      present(frames.get(best), best);
+      present(detailFrame || frames.get(best), best);
       clearTimeout(watchdog);
       watchdog = null;
     }
+    if (shown === target && !preview && !detailFrame && !detailTimer) {
+      const resting = target;
+      detailTimer = setTimeout(() => refine(resting), 220);
+    }
     watch();
   }
-  function groupAt(n) {
-    let lo = 0, hi = index.keys.length;
+  function groupAt(n, info = index) {
+    let lo = 0, hi = info.keys.length;
     while (lo+1 < hi) {
       const mid = (lo+hi) >> 1;
-      if (index.keys[mid] <= n) lo = mid;
+      if (info.keys[mid] <= n) lo = mid;
       else hi = mid;
     }
     return lo;
@@ -84,10 +134,10 @@ export function rangePlayer(url, last, present, rescue, fallback) {
     try { return await window.caches.open('lexora-cinematic-v1'); }
     catch { return null; }
   })();
-  async function readRange(start, end, ctrl) {
+  async function readRange(start, end, ctrl, source = url, info = index) {
     const store = await cache;
-    const key = new URL(url, location.href);
-    key.searchParams.set('range', [index.size, start, end].join('-'));
+    const key = new URL(source, location.href);
+    key.searchParams.set('range', [info.size, start, end].join('-'));
     if (store) {
       const hit = await store.match(key.href).catch(() => null);
       if (hit) {
@@ -95,11 +145,11 @@ export function rangePlayer(url, last, present, rescue, fallback) {
         if (data?.byteLength === end-start) return data;
       }
     }
-    const response = await fetch(url, {
+    const response = await fetch(source, {
       headers: { Range: 'bytes='+start+'-'+(end-1) },
       signal: ctrl.signal,
     });
-    if (response.status !== 206 || response.headers.get('content-range') !== 'bytes '+start+'-'+(end-1)+'/'+index.size) {
+    if (response.status !== 206 || response.headers.get('content-range') !== 'bytes '+start+'-'+(end-1)+'/'+info.size) {
       ctrl.abort();
       throw Error('Unsupported media range');
     }
@@ -116,7 +166,7 @@ export function rangePlayer(url, last, present, rescue, fallback) {
       blocks.set(id, data);
       return;
     }
-    if (pending.size >= 2) return;
+    if (pending.size >= 3) return;
     const ctrl = new AbortController();
     pending.set(id, ctrl);
     const start = index.offsets[index.keys[id*2]];
@@ -138,15 +188,16 @@ export function rangePlayer(url, last, present, rescue, fallback) {
     if (!index || disposed) return;
     const g = groupAt(target), id = blockOf(g);
     for (const [key, ctrl] of pending) {
-      const needsSlot = key !== id && !blocks.has(id) && !pending.has(id) && pending.size >= 2;
-      if (Math.abs(key-id) > 1 || needsSlot) {
+      const needsSlot = key !== id && !blocks.has(id) && !pending.has(id) && pending.size >= 3;
+      if (Math.abs(key-id) > 2 || needsSlot) {
         pending.delete(key);
         ctrl.abort();
       }
     }
     fetchBlock(id);
-    if (blocks.has(id) && (moved || !navigator.connection?.saveData)) {
+    if (moved || !navigator.connection?.saveData) {
       fetchBlock(id+direction);
+      if (moved || blocks.has(id)) fetchBlock(id+2*direction);
     }
     if (decoding) return;
     for (const [n, frame] of frames) {
@@ -179,15 +230,13 @@ export function rangePlayer(url, last, present, rescue, fallback) {
       const info = await response.json();
       if (disposed) return;
       if (info.offsets.length !== last+2) return fail();
-      const description = Uint8Array.from(atob(info.config), c => c.charCodeAt(0));
-      const codec = 'avc1.' + Array.from(description.slice(1,4), b => b.toString(16).padStart(2,'0')).join('');
       decoder = new VideoDecoder({error:fail,output(frame) {
         if (disposed) return frame.close();
         const n = Math.round(frame.timestamp*36/1e6);
         frames.get(n)?.close();
         frames.set(n,frame);
       }});
-      decoder.configure({codec,description,optimizeForLatency:true});
+      decoder.configure(decoderConfig(info));
       index = info;
       pump();
     } catch { fail(); }
@@ -198,6 +247,7 @@ export function rangePlayer(url, last, present, rescue, fallback) {
       if (disposed) return;
       const next = Math.max(0,Math.min(last,Math.round(n)));
       if (next !== target) {
+        cancelDetail();
         clearTimeout(watchdog);
         watchdog = null;
         direction = Math.sign(next-target);

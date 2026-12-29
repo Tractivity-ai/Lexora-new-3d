@@ -24,10 +24,11 @@ export function filmPlayback(clip, present, fail, portrait = false) {
   const last = walk ? WALK_LAST : 468;
   const native = () => nativePlayer(url, walk, quality, last, present, fail);
   if (!window.VideoDecoder || !window.EncodedVideoChunk) return native();
-  let player = rangePlayer(url, last, present, n => rescueFrame(walk, n), target => {
+  const motion = '/cinematic/scrub1/' + (walk ? portrait ? 'tall' : 'wide' : 'end') + '.mp4';
+  let player = rangePlayer(motion, last, present, n => rescueFrame(walk, n), target => {
     player = native();
     player.request(target);
-  });
+  }, url);
   return {
     request: n => player.request(n),
     redraw: () => player.redraw(),

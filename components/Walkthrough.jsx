@@ -339,10 +339,10 @@ export default function Walkthrough() {
       const scale = Math.max(w / sw, h / sh);
       const dw = sw * scale, dh = sh * scale;
       const tracking = 1 - smooth(.78, 1.55, w/h);
-      // Portrait clips keep the full 1080 rows and only remove off-screen columns.
+      // Both portrait tracks use the same crop computed on the 1920px master.
       const subject = frame < WALK_JOIN ? .5 : subjectX(frame - WALK_OFFSET);
-      const center = sw === 768 && sh === 1080
-        ? (subject*1920 - 2*Math.round((subject*1920 - 384)/2)) / sw
+      const center = sw < sh
+        ? (subject*1920 - 2*Math.round((subject*1920 - 384)/2)) / 768
         : .5 + (subject-.5)*tracking;
       const x = Math.min(0, Math.max(w-dw, w/2 - dw*center));
       context.drawImage(movie, x, (h-dh)/2, dw, dh);
