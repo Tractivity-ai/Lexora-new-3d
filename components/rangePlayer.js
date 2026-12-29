@@ -7,6 +7,31 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
   let target = 0, direction = 1, shown = -1, moved = false, watchdog;
   let timer, pendingImage, preview = false;
   let detailIndex, detailFrame, detailTimer, detailRequest;
+  let lighter, loadingLight, lightUntil = 0, lastMiss = -Infinity, configured;
+  // Repeated misses on uncached ranges indicate the network can't keep up.
+  // Keep buffered HD frames for reversals and try HD again after recovery.
+  async function noteMiss() {
+    if (!index || !url.includes('/scrub2/') || blocks.has(blockOf(groupAt(target)))) return;
+    const now = performance.now();
+    const repeated = now - lastMiss < 2000;
+    lastMiss = now;
+    if (!repeated && now >= lightUntil) return;
+    lightUntil = now + 8000;
+    if (lighter || loadingLight) return;
+    loadingLight = true;
+    try {
+      const source = url.replace('/scrub2/', '/scrub1/');
+      const response = await fetch(source.replace('.mp4', '.index.json'), {signal:abort.signal});
+      const info = await response.json();
+      if (disposed || info.offsets.length !== last+2 || info.keys.length !== index.keys.length ||
+          info.keys.some((key,i) => key !== index.keys[i])) return;
+      lighter = {source,info};
+    } catch {
+      // The original stream remains available if the optional index fails.
+    } finally {
+      loadingLight = false;
+    }
+  }
   function decoderConfig(info) {
     const description = Uint8Array.from(atob(info.config), c => c.charCodeAt(0));
     const codec = 'avc1.' + Array.from(description.slice(1,4), b => b.toString(16).padStart(2,'0')).join('');
@@ -55,6 +80,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
   function rescueSeek() {
     timer = null;
     if (disposed || pendingImage || shown === target || !moved) return;
+    noteMiss();
     const {frame, src} = rescue(target);
     if (frame === shown) return;
     const image = pendingImage = new Image();
@@ -169,12 +195,13 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     if (pending.size >= 3) return;
     const ctrl = new AbortController();
     pending.set(id, ctrl);
-    const start = index.offsets[index.keys[id*2]];
-    const end = index.offsets[index.keys[id*2+2] ?? last+1];
-    readRange(start, end, ctrl).then(buffer => {
+    const {source,info} = lighter && performance.now() < lightUntil ? lighter : {source:url,info:index};
+    const start = info.offsets[info.keys[id*2]];
+    const end = info.offsets[info.keys[id*2+2] ?? last+1];
+    readRange(start, end, ctrl, source, info).then(buffer => {
       if (disposed || pending.get(id) !== ctrl) return;
       pending.delete(id);
-      blocks.set(id, { start, buffer });
+      blocks.set(id, { start, buffer, info });
       bytes += buffer.byteLength;
       while (bytes > limit && blocks.size > 2) {
         const key = blocks.keys().next().value;
@@ -187,17 +214,21 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
   async function pump() {
     if (!index || disposed) return;
     const g = groupAt(target), id = blockOf(g);
+    // Buffer encoded bytes only. Don't grow the pool of decoded frames.
+    const ahead = moved && !navigator.connection?.saveData ? 5 : 2;
     for (const [key, ctrl] of pending) {
       const needsSlot = key !== id && !blocks.has(id) && !pending.has(id) && pending.size >= 3;
-      if (Math.abs(key-id) > 2 || needsSlot) {
+      if (Math.abs(key-id) > ahead || needsSlot) {
         pending.delete(key);
         ctrl.abort();
       }
     }
     fetchBlock(id);
-    if (moved || !navigator.connection?.saveData) {
-      fetchBlock(id+direction);
-      if (moved || blocks.has(id)) fetchBlock(id+2*direction);
+    if (moved || (blocks.has(id) && !navigator.connection?.saveData)) {
+      for (let offset=1; offset<=ahead; offset++) {
+        if (offset > 2 && (!blocks.has(id) || !blocks.has(id+direction))) break;
+        fetchBlock(id+offset*direction);
+      }
     }
     if (decoding) return;
     for (const [n, frame] of frames) {
@@ -209,11 +240,20 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     const group = [g,g+direction].find(k => k>=0 && k<index.keys.length &&
       blocks.has(blockOf(k)) && !frames.has(index.keys[k]));
     if (group === undefined) return;
-    const {buffer,start} = blocks.get(blockOf(group));
+    const {buffer,start,info} = blocks.get(blockOf(group));
     decoding = true;
     try {
+      // Switch only between independently decodable groups after flush.
+      if (configured !== info) {
+        const config = decoderConfig(info);
+        if (info === index && url.includes('/scrub2/') && !url.endsWith('/tall.mp4')) {
+          config.hardwareAcceleration = 'prefer-software';
+        }
+        decoder.configure(config);
+        configured = info;
+      }
       for (let n=index.keys[group]; n<(index.keys[group+1] ?? last+1); n++) {
-        const data = new Uint8Array(buffer,index.offsets[n]-start,index.offsets[n+1]-index.offsets[n]);
+        const data = new Uint8Array(buffer,info.offsets[n]-start,info.offsets[n+1]-info.offsets[n]);
         decoder.decode(new EncodedVideoChunk({ type: n===index.keys[group]?'key':'delta', timestamp: Math.round(n*1e6/36), data }));
       }
       await decoder.flush();
@@ -236,13 +276,6 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
         frames.get(n)?.close();
         frames.set(n,frame);
       }});
-      const config = decoderConfig(info);
-      // Holding three large frame groups can exhaust hardware decoder surfaces.
-      // Keep the portrait and low-bandwidth tracks on the browser default.
-      if (url.includes('/scrub2/') && !url.endsWith('/tall.mp4')) {
-        config.hardwareAcceleration = 'prefer-software';
-      }
-      decoder.configure(config);
       index = info;
       pump();
     } catch { fail(); }
