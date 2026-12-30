@@ -2,13 +2,16 @@
 export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
   const blocks = new Map(), pending = new Map(), frames = new Map();
   const abort = new AbortController();
-  const limit = (navigator.deviceMemory <= 4 ? 10 : 20) * 1024 * 1024;
+  const limit = (navigator.deviceMemory <= 4 ? 14 : 24) * 1024 * 1024;
   let index, decoder, decoding = false, disposed = false, bytes = 0;
   let target = 0, direction = 1, shown = -1, moved = false, watchdog;
   let timer, imageDeadline, pendingImage, preview = false;
   let detailIndex, detailFrame, detailTimer, detailRequest;
   let lighter, loadingLight, lightUntil = 0, lastMiss = -Infinity, configured;
   const portrait = url.endsWith('/scrub2/tall.mp4');
+  const failed = new Set();
+  const ending = url.endsWith('/end.mp4');
+  let stalls = 0, retryTimer;
   let slowLink = false, lastMove = 0, stride = 0;
   // Repeated misses on uncached ranges indicate the network can't keep up.
   // Keep buffered HD frames for reversals and try HD again after recovery.
@@ -87,6 +90,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     pendingImage = null;
   }
   function resetWatchdog() {
+    stalls = 0;
     clearTimeout(watchdog);
     watchdog = null;
   }
@@ -104,7 +108,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     imageDeadline = setTimeout(() => {
       dropStill();
       watch();
-    }, 500);
+    }, slowLink ? 2400 : 1600);
     image.onload = () => {
       clearTimeout(imageDeadline);
       pendingImage = null;
@@ -125,6 +129,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     cancelDetail();
     abort.abort();
     clearTimeout(watchdog);
+    clearTimeout(retryTimer);
     clearTimeout(timer);
     dropStill();
     for (const ctrl of pending.values()) ctrl.abort();
@@ -145,9 +150,19 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
       dropStill();
       return;
     }
-    if (shown !== target && !timer && !pendingImage && moved) timer = setTimeout(rescueSeek, 110);
+    if (shown !== target && !timer && !pendingImage && moved) timer = setTimeout(rescueSeek, slowLink ? 180 : 110);
     // Time actual video progress, even if new scroll events keep arriving.
-    if (!watchdog) watchdog = setTimeout(fail, 6000);
+    if (!watchdog) watchdog = setTimeout(() => {
+      watchdog = null;
+      if (disposed || shown === target) return;
+      // Keep the last frame visible while a stalled range retries.
+      if (++stalls >= 2) return fail();
+      for (const ctrl of pending.values()) ctrl.abort();
+      pending.clear();
+      noteMiss(true);
+      pump();
+      watch();
+    }, 6000);
   }
   function paint(force = false) {
     let best = shown;
@@ -165,7 +180,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
       present(detailFrame || frames.get(best), best);
       resetWatchdog();
     }
-    if (shown === target && !preview && !detailFrame && !detailTimer) {
+    if (shown === target && !preview && !detailFrame && !detailTimer && (moved || !ending)) {
       const resting = target;
       detailTimer = setTimeout(() => refine(resting), slowLink ? 450 : 220);
     }
@@ -218,7 +233,7 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
     return data;
   }
   function fetchBlock(id) {
-    if (id < 0 || id*2 >= index.keys.length || pending.has(id)) return;
+    if (id < 0 || id*2 >= index.keys.length || pending.has(id) || failed.has(id)) return;
     if (blocks.has(id)) {
       const data = blocks.get(id);
       blocks.delete(id);
@@ -242,44 +257,63 @@ export function rangePlayer(url, last, present, rescue, fallback, detailUrl) {
         blocks.delete(key);
       }
       pump();
-    }).catch(() => { if (pending.get(id) === ctrl) fail(); });
+    }).catch(() => {
+      if (disposed || pending.get(id) !== ctrl) return;
+      pending.delete(id);
+      if (ctrl.signal.aborted) return fail();
+      // Transient network errors should not abandon all decoded frames.
+      failed.add(id);
+      if (!retryTimer) retryTimer = setTimeout(() => {
+        retryTimer = null;
+        failed.clear();
+        if (target !== shown) pump();
+      }, 650);
+      watch();
+    });
   }
   async function pump() {
     if (!index || disposed) return;
     const g = groupAt(target), id = blockOf(g);
     // Buffer encoded bytes only. Don't grow the pool of decoded frames.
-    const ahead = navigator.connection?.saveData ? 2 : moved ? (slowLink ? 7 : 5) : (slowLink ? 4 : 2);
-    for (const [key, ctrl] of pending) {
-      // Drop speculative work behind a reversal before cancelling the next
-      // range in the new direction. Keep a one-block cushion for jitter.
-      if (Math.abs(key-id) > ahead || (key-id)*direction < -1) {
-        pending.delete(key);
-        ctrl.abort();
-      }
-    }
-    if (!blocks.has(id) && !pending.has(id) && pending.size >= 3) {
-      const farthest = [...pending.keys()].sort((a,b) => Math.abs(b-id)-Math.abs(a-id))[0];
-      pending.get(farthest).abort();
-      pending.delete(farthest);
-    }
+    const ahead = navigator.connection?.saveData ? 2 : moved ? (slowLink ? 18 : 10) : (slowLink ? 4 : 2);
+    // Leave a lane open for a miss. Finish the other ranges even if the
+    // user moves past them. They are useful on the next reversal.
+    const missing = !blocks.has(id);
     fetchBlock(id);
-    if ((!loadingLight || !slowLink) && (moved || (blocks.has(id) && !navigator.connection?.saveData))) {
+    const canPrime = !ending && !missing && !navigator.connection?.saveData;
+    if ((!loadingLight || !slowLink) && (moved || canPrime)) {
       for (let offset=1; offset<=ahead; offset++) {
         if (offset > 2 && (!blocks.has(id) || !blocks.has(id+direction))) break;
+        if (pending.size >= 2) break;
         fetchBlock(id+offset*direction);
       }
     }
     if (decoding) return;
-    // Shift the three-group window into the travel direction on fast swipes.
+    // When a swipe outruns the link, show the closest complete group
+    // between the displayed frame and the target while its range arrives.
+    let focus = g;
+    if (missing && shown >= 0 && shown !== target) {
+      const step = Math.sign(target-shown);
+      for (let k=g-step; k>=0 && k<index.keys.length && (index.keys[k]-shown)*step > 0; k-=step) {
+        if (blocks.has(blockOf(k))) { focus = k; break; }
+      }
+    }
+    // Bound decoded memory to three groups. Keep the longer history compressed.
     const fast = portrait && stride >= 3;
+    const keepBehind = !fast && portrait && navigator.deviceMemory > 4;
+    const base = focus === g ? direction : Math.sign(target-shown);
     for (const [n, frame] of frames) {
-      const distance = (groupAt(n)-g)*direction;
-      if (fast ? distance < 0 || distance > 2 : Math.abs(distance) > 1) {
+      const distance = (groupAt(n)-focus)*base;
+      if (distance < (keepBehind ? -1 : 0) || distance > (fast ? 2 : 1)) {
         frame.close();
         frames.delete(n);
       }
     }
-    const queue = fast ? [g,g+direction,g+2*direction] : [g,g+direction];
+    const queue = [focus];
+    if (focus === g && moved) {
+      queue.push(g+direction);
+      if (fast) queue.push(g+2*direction);
+    }
     const groups = queue.filter(k => k>=0 && k<index.keys.length &&
       blocks.has(blockOf(k)) && !frames.has(index.keys[k]));
     if (!groups.length) return;

@@ -53,6 +53,12 @@ function Gate({ onAgree, leaving }) {
   const [no, setNo] = useState(false);
   useEffect(() => {
     const dialog = gate.current;
+    dialog.removeEventListener('click', dialog.captureChoice);
+    const choice = dialog.earlyChoice;
+    delete dialog.earlyChoice;
+    delete dialog.captureChoice;
+    if (choice === 'accept') queueMicrotask(onAgree);
+    if (choice === 'exit') setNo(true);
     dialog.focus({ preventScroll: true });
     function trap(event) {
       if (event.key !== 'Tab') return;
@@ -78,11 +84,19 @@ function Gate({ onAgree, leaving }) {
         <p className="gack">{DIS_ACK}</p>
         {no ? <p className="gno" role="status">You have chosen not to proceed. Please close this window to exit the website.</p> : (
           <div className="gbtn">
-            <button type="button" onClick={onAgree} disabled={leaving}>I AGREE</button>
-            <button type="button" className="alt" onClick={() => { setNo(true); gate.current.focus(); }}>I DISAGREE / EXIT</button>
+            <button type="button" data-choice="accept" onClick={onAgree} disabled={leaving}>I AGREE</button>
+            <button type="button" data-choice="exit" className="alt" onClick={() => { setNo(true); gate.current.focus(); }}>I DISAGREE / EXIT</button>
           </div>
         )}
       </div>
+      {/* The server-rendered buttons can receive a click before React is ready. */}
+      <script dangerouslySetInnerHTML={{ __html: `(function(dialog) {
+        dialog.captureChoice = function(event) {
+          if (!event.isTrusted || !event.target.matches('button[data-choice]')) return;
+          dialog.earlyChoice = event.target.dataset.choice;
+        };
+        dialog.addEventListener('click', dialog.captureChoice);
+      })(document.currentScript.parentElement)` }} />
     </div>
   );
 }
